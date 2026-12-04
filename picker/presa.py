@@ -61,6 +61,8 @@ class Compito:
         self.sim = sim
         self.braccio = braccio
         self.posati = 0
+        # la percezione viene testata dalla posa iniziale del robot quindi torno alla posa iniziale ad ogni osservazione
+        self.posa_iniziale = braccio.comando_giunti.copy()
 
     def quota_di_trasporto(self, oggetto, scena):
         """Quota del punto di presa durante gli spostamenti con l'oggetto in mano: il fondo dell'oggetto deve
@@ -109,6 +111,10 @@ class Compito:
     def esegui(self):
         scartati, tentativi = [], {}
         while True:
+            # Ogni osservazione parte dalla posa iniziale. Dopo una posa il braccio è sopra il contenitore e copre
+            # alla camera head una parte del tavolo: alcuni oggetti potrebbero non essere visibili correttamente
+            self.braccio.muovi_giunti(self.posa_iniziale)
+            self.braccio.attendi_arrivo()
             scena = osserva_scena(self.sim, self.braccio)
             if scena.contenitore is None:
                 log.error("contenitore non trovato: mi fermo")
