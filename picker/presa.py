@@ -19,20 +19,20 @@ PRESA_MINIMA = 0.004        # m, metà apertura: sotto, le dita si sono chiuse a
 TENTATIVI_MAX = 3           # per oggetto: poi lo si lascia stare
 PARETE = 0.005              # m, spessore delle pareti del contenitore (il fondo è spesso uguale)
 
-# Dove posare gli oggetti nel contenitore, nel suo sistema di riferimento:
+# Dove posare gli oggetti nel contenitore, in metri dal suo centro e nel suo sistema di riferimento:
 # prima il centro, poi verso gli angoli, così gli oggetti non finiscono uno sopra l'altro.
 POSTI_NEL_CONTENITORE = [(0, 0), (0.065, 0.065), (-0.065, -0.065), (0.065, -0.065), (-0.065, 0.065)]
 
 
 def altezza_di_presa(oggetto):
-    """Quota del punto di presa sopra il tavolo: a metà oggetto, ma non troppo in basso le punte potrebbero toccare il tavolo
+    """Quota del punto di presa sopra il tavolo: a metà oggetto, ma non così in basso che le punte tocchino il tavolo
     (le punte sono DIST_PUNTA_DITA - DIST_PUNTO_PRESA = 23 mm sotto il punto di presa)."""
     minimo = DIST_PUNTA_DITA - DIST_PUNTO_PRESA + SPAZIO_PUNTE
     return max(oggetto.altezza / 2, minimo)
 
 
 def dentro_al_contenitore(punto, contenitore):
-    """True se il punto (x, y) cade dentro il quadrato del contenitore."""
+    """Vero se il punto (x, y) cade dentro il quadrato del contenitore."""
     c, s = np.cos(contenitore.angolo), np.sin(contenitore.angolo)
     dx, dy = np.asarray(punto) - contenitore.centro
     locale = np.array([c * dx + s * dy, -s * dx + c * dy])          # punto nel riferimento del contenitore
@@ -40,7 +40,7 @@ def dentro_al_contenitore(punto, contenitore):
 
 
 def posto_nel_contenitore(contenitore, numero):
-    """Il punto (x, y) dove posare l'oggetto."""
+    """Il punto (x, y) dove posare l'oggetto numero `numero`."""
     a, b = POSTI_NEL_CONTENITORE[numero % len(POSTI_NEL_CONTENITORE)]
     c, s = np.cos(contenitore.angolo), np.sin(contenitore.angolo)
     return contenitore.centro + np.array([c * a - s * b, s * a + c * b])
@@ -48,7 +48,7 @@ def posto_nel_contenitore(contenitore, numero):
 
 def scegli_oggetto(oggetti, scartati):
     """Il prossimo oggetto da prendere: il più vicino alla base, così il braccio non passa sopra gli altri.
-    `scartati` sono i centri degli oggetti già provati più di TENTATIVI_MAX volte."""
+    `scartati` sono i centri degli oggetti già provati troppe volte."""
     candidati = [o for o in oggetti
                  if all(np.linalg.norm(o.centro - c) > 0.03 for c in scartati)]
     if not candidati:
@@ -62,7 +62,15 @@ class Compito:
         self.braccio = braccio
         self.posati = 0
 
-    def prendi(self, oggetto, z_tavolo):
+    def quota_di_trasporto(self, oggetto, scena):
+        """Quota del punto di presa durante gli spostamenti con l'oggetto in mano: il fondo dell'oggetto deve
+        passare sopra le pareti del contenitore e sopra l'oggetto più alto rimasto sul tavolo.
+        Esempio: bottiglia di 13 cm presa a metà (6.5 cm), sul tavolo una bottiglia di 15 cm
+        -> 6.5 + 15 + 3 = 24.5 cm."""
+        piu_alto = max([o.altezza for o in scena.oggetti if o is not oggetto] + [scena.contenitore.altezza])
+        return scena.z_tavolo + max(ALTEZZA_SICURA, altezza_di_presa(oggetto) + piu_alto + 0.03)
+
+    def prendi(self, oggetto, z_tavolo, z_trasporto):
         """Prende l'oggetto dall'alto. Restituisce True se dopo la chiusura le dita stringono qualcosa."""
         b = self.braccio
         x, y = oggetto.centro
@@ -80,16 +88,15 @@ class Compito:
         presa = b.mezza_apertura > PRESA_MINIMA
         log.info("presa a (%.3f, %.3f): dita aperte di %.0f mm -> %s", x, y, 2000 * b.mezza_apertura,
                  "ok" if presa else "a vuoto")
-        b.linea_retta([x, y, z_tavolo + max(ALTEZZA_SICURA, altezza_di_presa(oggetto) + 0.08)])
+        b.linea_retta([x, y, z_trasporto])
         return presa and b.mezza_apertura > PRESA_MINIMA          # ancora in mano dopo la salita?
 
-    def posa(self, oggetto, scena):
-        """Porta l'oggetto sopra il contenitore, lo abbassa fino al fondo e lo lascia."""
+    def posa(self, oggetto, scena, z_trasporto):
+        """Porta l'oggetto in mano sopra il contenitore, lo abbassa fino a poco sopra il fondo e lo lascia."""
         b = self.braccio
         k = scena.contenitore
         x, y = posto_nel_contenitore(k, self.posati)
         presa = altezza_di_presa(oggetto)                     # dal fondo dell'oggetto al punto di presa
-        z_trasporto = scena.z_tavolo + max(ALTEZZA_SICURA, presa + k.altezza + 0.04)
         z_rilascio = scena.z_tavolo + PARETE + 0.015 + presa  # fondo dell'oggetto 15 mm sopra il fondo
 
         b.vai_a([x, y, z_trasporto], k.angolo)
@@ -116,8 +123,9 @@ class Compito:
             tentativi[chiave] = tentativi.get(chiave, 0) + 1
             log.info("oggetto in (%.3f, %.3f), alto %.0f mm: tentativo %d, t = %.1f s", *oggetto.centro,
                      oggetto.altezza * 1000, tentativi[chiave], self.sim.time)
-            if self.prendi(oggetto, scena.z_tavolo):
-                self.posa(oggetto, scena)
+            z_trasporto = self.quota_di_trasporto(oggetto, scena)
+            if self.prendi(oggetto, scena.z_tavolo, z_trasporto):
+                self.posa(oggetto, scena, z_trasporto)
             else:
                 self.braccio.pinza(MEZZA_APERTURA_MAX, secondi=0.2)
                 if tentativi[chiave] >= TENTATIVI_MAX:
