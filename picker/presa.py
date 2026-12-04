@@ -7,13 +7,14 @@ import logging
 
 import numpy as np
 
-from .percezione import osserva_scena
+from .percezione import nuvola_di_punti, osserva_scena, trova_oggetti
 from .robot import DIST_PUNTA_DITA, DIST_PUNTO_PRESA, MEZZA_APERTURA_MAX
 
 log = logging.getLogger(__name__)
 
 ALTEZZA_SICURA = 0.20       # m sopra il tavolo: a questa quota il punto di presa si sposta tra oggetto e contenitore
 MARGINE_SOPRA = 0.06        # m, il punto di presa si ferma sopra la cima dell'oggetto prima di scendere
+ALTEZZA_OSSERVAZIONE = 0.22 # m, il punto di presa sopra la cima quando la camera del polso guarda da vicino
 SPAZIO_PUNTE = 0.004        # m, distanza minima tra la punta delle dita e il tavolo
 PRESA_MINIMA = 0.004        # m, metà apertura: sotto, le dita si sono chiuse a vuoto
 TENTATIVI_MAX = 3           # per oggetto: poi lo si lascia stare
@@ -72,14 +73,34 @@ class Compito:
         piu_alto = max([o.altezza for o in scena.oggetti if o is not oggetto] + [scena.contenitore.altezza])
         return scena.z_tavolo + max(ALTEZZA_SICURA, altezza_di_presa(oggetto) + piu_alto + 0.03)
 
+    def guarda_da_vicino(self, oggetto, z_tavolo):
+        """Porta la pinza sopra l'oggetto e lo riguarda con la camera del polso, dall'alto: da lì si vede tutta la
+        cima e il centro è più preciso. La camera dev'essere a più di 0.2 m dalla cima, sotto non misura: con il punto di presa
+        ALTEZZA_OSSERVAZIONE sopra la cima, la camera (che sta sopra il punto di presa) è a ~0.3 m."""
+        x, y = oggetto.centro
+        if not self.braccio.vai_a([x, y, z_tavolo + oggetto.altezza + ALTEZZA_OSSERVAZIONE], oggetto.angolo_dita):
+            return oggetto
+        self.braccio.attendi_arrivo()
+        punti, colori = nuvola_di_punti(self.sim, "wrist")
+        visti = [o for o in trova_oggetti(punti, colori, z_tavolo)
+                 if np.linalg.norm(o.centro - oggetto.centro) < 0.04]
+        if not visti:
+            log.info("da vicino non vedo l'oggetto: tengo la stima della ricognizione")
+            return oggetto
+        nuovo = min(visti, key=lambda o: np.linalg.norm(o.centro - oggetto.centro))
+        log.info("da vicino: centro spostato di %.0f mm", 1000 * np.linalg.norm(nuovo.centro - oggetto.centro))
+        return nuovo
+
     def prendi(self, oggetto, z_tavolo, z_trasporto):
         """Prende l'oggetto dall'alto. Restituisce True se dopo la chiusura le dita stringono qualcosa."""
         b = self.braccio
+        # L'oggetto "rivisto" sostituisce quello della ricognizione
+        b.pinza(MEZZA_APERTURA_MAX, secondi=0.1)
+        oggetto = self.guarda_da_vicino(oggetto, z_tavolo)
         x, y = oggetto.centro
         z_presa = z_tavolo + altezza_di_presa(oggetto)
         z_sopra = max(z_tavolo + oggetto.altezza + MARGINE_SOPRA, z_presa + 0.04)
 
-        b.pinza(MEZZA_APERTURA_MAX, secondi=0.1)
         if not b.vai_a([x, y, z_sopra], oggetto.angolo_dita):
             return False
         b.attendi_arrivo()
