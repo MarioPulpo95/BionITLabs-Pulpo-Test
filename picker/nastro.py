@@ -64,6 +64,9 @@ def segui_il_prossimo(compito, scena):
 def esegui_sul_nastro(compito, scena):
     b, sim, n, k = compito.braccio, compito.sim, scena.nastro, scena.contenitore
     velocita = []                                      
+    # Dalla posa iniziale il vassoio ricade sul bordo dell'immagine della camera head: gli oggetti posati nella sua
+    # metà lontana non si vedono. Ricordo quindi dove li ho posati nel contenitore.
+    posati = []
     piu_alto = 0.0
     z_nastro = scena.z_tavolo + n.altezza
     while True:
@@ -130,6 +133,8 @@ def esegui_sul_nastro(compito, scena):
         x_ora, y_ora, _ = b.posa()[0]
         b.linea_retta([x_ora, y_ora, z_trasporto])
         if preso and b.mezza_apertura > PRESA_MINIMA:
-            compito.posa(oggetto, Scena(z_tavolo=scena.z_tavolo, oggetti=tutti, contenitore=k), z_trasporto)
+            posto = compito.posa(oggetto, Scena(z_tavolo=scena.z_tavolo, oggetti=tutti + posati, contenitore=k),
+                                 z_trasporto)
+            posati.append(replace(oggetto, centro=posto))
         else:
             b.pinza(MEZZA_APERTURA_MAX, secondi=0.2)

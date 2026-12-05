@@ -46,9 +46,10 @@ def main():
     posa = presa.Compito.posa
 
     def posa_e_stampa(self, oggetto, scena_vista, z_trasporto):
-        posa(self, oggetto, scena_vista, z_trasporto)
+        posto = posa(self, oggetto, scena_vista, z_trasporto)
         self.braccio.aspetta(0.5)                       # lascio assestare l'oggetto
         print(f"--- dopo la posa {self.posati}, t = {sim.time:.1f} s\n{stato(sim, scena)}", flush=True)
+        return posto
 
     presa.Compito.posa = posa_e_stampa
     solution.run(sim)
