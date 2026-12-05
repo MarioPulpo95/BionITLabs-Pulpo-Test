@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 PAUSA_OSSERVAZIONI = 0.2    # s tra due immagini della camera head
 OSSERVAZIONI_MIN = 5        # immagini di fila dello stesso oggetto (~0.8 s) prima di misurarne la velocità
 Y_AGGANCIO_MAX = 0.25       # m: il braccio aggancia l'oggetto tra queste y, raggiungibili con la pinza verticale
-Y_AGGANCIO_MIN = -0.20
+Y_AGGANCIO_MIN = -0.32      # con -0.20 un oggetto passato mentre il braccio posava il precedente era già perso
 Y_VISTA_INTERA = 0.30       # m: la camera head vede il nastro fino a y = 0.41; oltre 0.30 un oggetto può essere tagliato
 TEMPO_PER_ANDARE = 2.0      # s, stima per andare dalla posa iniziale sopra il nastro e fermarsi
 VELOCITA_MAX = 0.10         # m/s, per decidere quali oggetti si fa ancora in tempo a prendere
