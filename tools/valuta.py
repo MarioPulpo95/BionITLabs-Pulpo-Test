@@ -1,7 +1,5 @@
 """Esegue solution.run su tutte le scene di un livello e conta quanti oggetti finiscono nel contenitore.
-Uso: python tools/valuta.py [livello] [prima scena] [ultima scena]
-
-Per contare legge le posizioni vere degli oggetti dalla simulazione."""
+Uso: python tools/valuta.py [livello] [prima scena] [ultima scena]"""
 import logging
 import os
 import pathlib
