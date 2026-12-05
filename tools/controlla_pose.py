@@ -1,5 +1,5 @@
 """Esegue solution.run su una scena e, dopo ogni posa, stampa dove sono davvero gli oggetti: nel riferimento del
-contenitore, quota della base sopra il tavolo, inclinazione, e se `valuta.py` lo conterebbe dentro (D) o no (-).
+contenitore (centro di massa), quota del punto più basso, inclinazione, e se `valuta.py` lo conta dentro (D) o no (-).
 Serve a capire cosa è andato storto quando un oggetto manca: coricato, impilato, sul bordo, fuori.
 Legge le posizioni vere dalla simulazione, come valuta.py: è uno strumento di diagnosi.
 Uso: python tools/controlla_pose.py [livello] [scena]"""
@@ -10,6 +10,7 @@ import sys
 
 os.environ.setdefault("MUJOCO_GL", "egl" if sys.platform.startswith("linux") else "glfw")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))    # per importare valuta.py da tools/
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 logging.getLogger("OpenGL").setLevel(logging.WARNING)
 
@@ -18,22 +19,18 @@ import numpy as np
 import picker.presa as presa
 import solution
 from env import Sim, load_scenes
+from valuta import posizione_nel_contenitore
 
 
 def stato(sim, scena):
     """Una riga per oggetto: posizione nel riferimento del contenitore (mm), quota della base, inclinazione."""
-    k = scena["container"]
-    c, s = np.cos(k["yaw"]), np.sin(k["yaw"])
     righe = []
     for i, o in enumerate(scena["objects"]):
+        locale, base, dentro = posizione_nel_contenitore(sim, scena, i)
         corpo = sim.data.body(f"object{i}")
-        x, y, z = corpo.xpos
-        dx, dy = x - k["x"], y - k["y"]
-        locale = np.array([c * dx + s * dy, -s * dx + c * dy])
         inclinazione = np.degrees(np.arccos(np.clip(corpo.xmat.reshape(3, 3)[2, 2], -1, 1)))
-        dentro = np.all(np.abs(locale) < k["side"] / 2) and z < scena["table_z"] + k["height"]
         righe.append(f"    object{i} {o['type']:6s} h {1000 * o['h']:3.0f}: ({1000 * locale[0]:+5.0f}, "
-                     f"{1000 * locale[1]:+5.0f}) mm, base a {1000 * (z - scena['table_z']):4.0f} mm, "
+                     f"{1000 * locale[1]:+5.0f}) mm, base a {1000 * base:4.0f} mm, "
                      f"inclinato {inclinazione:3.0f}°  {'D' if dentro else '-'}")
     return "\n".join(righe)
 
