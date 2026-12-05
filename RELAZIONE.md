@@ -44,19 +44,19 @@ in `docs/`.
 La soluzione legge solo camere e angoli dei giunti, come su un robot vero; la ground truth la leggono solo gli
 strumenti di misura (`tools/valuta.py`, `tools/controlla_pose.py`).
 
-**Metodo:** ogni passo è un commit con un
-problema osservato, una misura e un fix; prima di correggere qualcosa l'ho misurato (ground truth, immagini delle
-camere, frame della simulazione).
+**Metodo:** ogni passo è un commit con un problema osservato, una misura e un fix: prima di correggere qualcosa l'ho
+misurato (ground truth, immagini delle camere, frame della simulazione).
 
 ## Risultati
 
 | livello | baseline → passi                                                  | finale | tempo simulato per scena |
 |---------|-------------------------------------------------------------------|--------|--------------------------|
-| 1       | 37/40 → 39 → 40, oggetti ribaltati durante la scena da 9 a 1      | 40/40  | 45–80 s                  |
-| 2       | 34/36 col codice del livello 1 → 36/36, 0 oggetti non dritti      | 36/36  | 43–78 s                  |
+| 1       | 37/40 → 39 → 40, oggetti ribaltati durante la scena da 9 a 1      | 40/40  | 42–79 s                  |
+| 2       | 34/36 col codice del livello 1 → 36/36, 0 oggetti non dritti      | 36/36  | 43–73 s                  |
 | 3       | 0/16 col codice dei livelli 1–2 → 0/5 → 35/46 → 45/46 → 46/46     | 46/46  | 150 s (aspetta fino alla fine) |
 
-Sulla VM `./run.sh` completo richiede circa 25 minuti, di cui 19 per il livello 3; i livelli 1 e 2 circa 2 minuti l'uno.
+Tempi della VM (`docs/risultati_vm.txt`): `./run.sh` completo richiede circa 25 minuti, di cui 19 per il livello 3 e
+circa 2 per ciascuno dei livelli 1 e 2.
 
 <div style="page-break-before: always"></div>
 
@@ -67,7 +67,7 @@ Sulla VM `./run.sh` completo richiede circa 25 minuti, di cui 19 per il livello 
   per la head camera, e una tazza spariva. Controllo da vicino con la wrist camera, puntando con IK la camera e
   non il gripper: errore sul centro da 10 a 2–5 mm.
 - **Livello 2.** Il posto nella scatola si calcola dal lato misurato e dal footprint dell'oggetto, misurato dalla
-  wrist camera perché la head camera allarga le tazze di 11–17 mm. Al release porto sul posto il **fondo**
+  wrist camera perché la head camera allarga le tazze fino a 17 mm. Al release porto sul posto il **fondo**
   dell'oggetto, non il grasp point. Il grasp si fa abbastanza in basso da non toccare il palmo. Margini separati per
   le pareti (3 mm, misurate bene) e per gli altri oggetti (6 mm).
 - **Livello 3.** La velocità si misura solo sugli oggetti visti per intero: quelli che entravano nell'immagine
@@ -81,9 +81,10 @@ Sulla VM `./run.sh` completo richiede circa 25 minuti, di cui 19 per il livello 
 
 ## Cosa non funziona, e perché
 
-- **Livelli 1 e 2, sensibilità ai tempi.** Nelle scene con molti oggetti, piccole differenze (1 s di attesa in più, il rumore della
-  depth con un altro renderer) cambiavano l'esito di qualche grasp durante lo sviluppo: 10 scene per livello sono
-  poche per stimare il success rate su scene nuove. Oggetti a contatto finiscono nello stesso cluster.
+- **Livelli 1 e 2, sensibilità ai tempi.** Durante lo sviluppo, nelle scene con molti oggetti, piccole differenze
+  (1 s di attesa in più, il rumore della depth con un altro renderer) cambiavano l'esito di qualche grasp: 10 scene
+  per livello sono poche per stimare il success rate su scene nuove. Inoltre oggetti a contatto finiscono nello
+  stesso cluster.
 - **Livello 2, scatole con molti oggetti.** Il posto si sceglie un oggetto alla volta, prima gli angoli poi il
   centro: con cinque oggetti tutti grandi non ci sarebbe posto per il quinto senza toccare i vicini.
 - **Livello 3, un oggetto alla volta.** Il gripper tiene un oggetto, e un ciclo grasp + placement dura
@@ -93,11 +94,11 @@ Sulla VM `./run.sh` completo richiede circa 25 minuti, di cui 19 per il livello 
   capo ogni volta. Nelle scene di esempio gli oggetti arrivano distanziati e non succede, nelle scene nuove potrebbe.
 - **Livello 3, attesa fino alla fine della scena.** Gli oggetti arrivano a intervalli irregolari e il loro numero
   non è noto: nessuna regola per fermarsi prima, che rischierebbe di perderne uno in arrivo.
-- **Livello 3, soglie legate alla geometria della cella.** La zona di aggancio (y tra +0.25 e −0.32 m) e il bordo dell'immagine
-  oltre cui un oggetto può essere tagliato (y = 0.30 m) sono misurati per questa head camera e questo nastro, che
-  nelle scene di esempio è sempre lungo y: il codice lo dà per scontato.
-- **Livello 3, memoria dei posti.** Assume che il vassoio sia fermo e che un oggetto posato resti dov'è: se cadesse, la
-  soluzione non se ne accorgerebbe.
+- **Livello 3, soglie legate alla geometria della cella.** La zona di aggancio (y tra +0.25 e −0.32 m) e il bordo
+  dell'immagine oltre cui un oggetto può essere tagliato (y = 0.30 m) sono misurati per questa head camera e per
+  questo nastro, che nelle scene di esempio è sempre lungo y: il codice lo dà per scontato.
+- **Livello 3, memoria dei posti.** Presuppone che il vassoio sia fermo e che un oggetto posato resti dov'è: se
+  cadesse, la soluzione non se ne accorgerebbe.
 
 ## Cosa farei dopo
 
@@ -105,10 +106,14 @@ Sulla VM `./run.sh` completo richiede circa 25 minuti, di cui 19 per il livello 
    su 10, e trovare gli edge case prima di correggerli.
 2. **Multi-object tracking e scheduling al livello 3.** Seguire tutti gli oggetti visti, ognuno con il suo fit y(t),
    invece del solo più avanti: risolve il caso degli oggetti affiancati e permette di scegliere l'ordine dei grasp,
-   per esempio lasciare un oggetto che non si fa in tempo a posare e prendere quello dopo. Continuare a osservare il
-   nastro anche durante il placement, con una head camera libera da occlusioni. Rendere la zona di aggancio relativa
-   al nastro e al contenitore misurati, e fermarsi quando il tempo restante non basta per un ciclo completo.
+   per esempio lasciare un oggetto che non si fa in tempo a posare e prendere quello dopo. Osservare il nastro anche
+   durante il placement, rendere la zona di aggancio relativa al nastro misurato, fermarsi quando il tempo restante
+   non basta per un ciclo completo.
 3. **Verifica dopo il placement.** Riguardare il contenitore con la wrist camera dopo ogni release: si saprebbe se un
    oggetto è caduto, e la memoria dei posti diventerebbe una misura.
 4. **Grasp più sicuri.** Scegliere la direzione delle dita anche in base ai vicini, e verificare il grasp con la
    wrist camera oltre che con l'apertura delle dita.
+
+**Uso dell'AI.** Come permesso dalla traccia, ho usato un assistente AI per scrivere codice, strumenti
+di misura, analisi dei log e documenti. Il lavoro l'ho guidato io: ho verificato ogni passo sulle scene e sulla VM,
+deciso cosa tenere e cosa scartare, rivisto docs e relazione, costruito la storia dei commit.
