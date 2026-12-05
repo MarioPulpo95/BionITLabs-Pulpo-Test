@@ -53,6 +53,14 @@ veloce porterebbe via l'oggetto di 4.4 cm. `Braccio.segui(traiettoria, durata, a
 e chiude la pinza mentre il braccio continua a seguire. Rispetto all'oggetto, la pinza scende dritta su un oggetto
 fermo. All'aggancio l'errore tra pinza e oggetto, misurato contro le posizioni vere, è **entro 4 mm**.
 
+Il grafico mostra il primo grasp della scena 0, registrato con `tools/grafico_inseguimento.py`. In alto la y: il
+gripper va al punto di aggancio e si ferma; l'oggetto arriva, e da lì le due curve restano sovrapposte per tutta la
+discesa e la chiusura (scarto medio 2.7 mm, massimo 4.6 mm). In basso le quote: il gripper scende fino alla quota di
+presa, le dita si chiudono da 70 a 27 mm, cioè sull'oggetto, e nella salita la base dell'oggetto lascia il nastro
+(30 mm) e sale insieme al gripper.
+
+![Grasp del primo oggetto nella scena 0: y e quote del gripper e dell'oggetto, apertura delle dita](img/l3_inseguimento.png)
+
 **Perché dall'alto.** L'alternativa più semplice era aspettare con le dita aperte di traverso sul nastro e lasciarci
 entrare l'oggetto. Ma le dita aperte sono larghe 70 mm e alcuni blocchi fino a 67 mm: girati, non passano. Scendendo
 dall'alto le dita si girano sul lato corto dell'oggetto, come ai livelli 1 e 2.
