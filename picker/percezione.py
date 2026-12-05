@@ -30,7 +30,7 @@ def nuvola_di_punti(sim, camera="head"):
     colori. Restituisce (punti Nx3, colori Nx3 in [0,1])."""
     profondita = sim.depth(camera)                    # 480x848, metri lungo l'asse ottico, 0 = nessuna misura
     colore = sim.color(camera)                        # 480x848x3, campo visivo più stretto della profondità
-    K_prof, K_col = sim.intrinsics("depth"), sim.intrinsics("color") # matrici intrinseche delle due camere
+    K_prof, K_col = sim.intrinsics("depth"), sim.intrinsics("color")
     altezza_img, larghezza_img = profondita.shape
 
     # coordinate pixel (u = colonna, v = riga) di ogni pixel di profondità
@@ -60,7 +60,7 @@ def nuvola_di_punti(sim, camera="head"):
     return punti, colori
 
 
-# colore
+# --- colore -------------------------------------------------------------------------------------------------------
 def saturazione_e_tinta(colori):
     """Saturazione (0..1) e tinta (gradi, 0..360) di ogni colore RGB, come nel modello HSV."""
     massimo, minimo = colori.max(axis=1), colori.min(axis=1)
@@ -82,7 +82,7 @@ def classifica_colori(colori):
     return acceso & ~blu, blu
 
 
-# tavolo 
+# --- tavolo -------------------------------------------------------------------------------------------------------
 def stima_altezza_tavolo(punti, colori):
     """Il tavolo è la superficie orizzontale più estesa: tra i punti poco saturi (beige), prendo l'altezza più
     frequente (istogramma con classi di 2 mm) e la rifinisco con la mediana dei punti vicini."""
@@ -94,7 +94,7 @@ def stima_altezza_tavolo(punti, colori):
     return float(np.median(z[np.abs(z - z_moda) < 0.004]))
 
 
-# contenitore 
+# --- contenitore --------------------------------------------------------------------------------------------------
 def rotazione_2d(angolo):
     c, s = np.cos(angolo), np.sin(angolo)
     return np.array([[c, -s], [s, c]])
@@ -127,7 +127,7 @@ def trova_contenitore(punti, colori, z_tavolo):
     return Contenitore(centro=centro, lato=lato, angolo=float(angolo), altezza=altezza)
 
 
-# nastro
+# --- nastro -------------------------------------------------------------------------------------------------------
 def trova_nastro(punti, colori, z_tavolo):
     """Il nastro (livello 3) è una striscia grigio scuro lungo y, rialzata di qualche cm sul tavolo. Cerco i punti scuri
     e poco saturi tra 1.5 e 6 cm sopra il tavolo: il centro lungo x è la classe più piena dell'istogramma in x, la
@@ -149,7 +149,7 @@ def trova_nastro(punti, colori, z_tavolo):
                   altezza=float(np.median(vicini[:, 2]) - z_tavolo))
 
 
-# oggetti
+# --- oggetti ------------------------------------------------------------------------------------------------------
 def punti_degli_oggetti(punti, colori, z_tavolo):
     """Punti che appartengono a qualche oggetto: colore da oggetto e sopra il tavolo."""
     oggetto, _ = classifica_colori(colori)
@@ -207,13 +207,11 @@ def descrivi_oggetto(p, z_tavolo):
                    n_punti=len(p), raggio=raggio)
 
 
-# tutto insieme
-# Pose (angoli dei giunti) da cui la camera del polso completa la vista della camera head.
-# Sono angoli fissi: la camera del polso è montata di lato e guarda in avanti, quindi la sua
-# impronta sul tavolo dipende da come è girato il polso
-# Impronta sul tavolo della camera a colori, calcolata una volta:
-#  - vista 1: x 0.01..0.68, y 0.24..0.65   la fascia vicina alla camera head, che la sua camera a colori non vede
-#  - vista 2: x 0.17..0.74, y -0.38..-0.03 davanti a destra, dove il braccio in posa iniziale copre le cime
+# --- ricognizione -------------------------------------------------------------------------------------------------
+# Pose della camera del polso che completano la vista della camera head. Sono angoli dei giunti fissi, non punti
+# del tavolo: la camera è montata di lato, e la zona che inquadra dipende da come è girato il polso.
+#   vista 1: x 0.01..0.68, y 0.24..0.65    la fascia vicina alla camera head, che la sua camera a colori non vede
+#   vista 2: x 0.17..0.74, y -0.38..-0.03  davanti a destra, dove il braccio in posa iniziale copre le cime
 POSE_RICOGNIZIONE = [np.array([0.89, 1.63, -1.58, 0.08, 1.22, -0.65]),
                      np.array([-0.43, 1.50, -1.45, -0.06, 1.22, -2.03])]
 

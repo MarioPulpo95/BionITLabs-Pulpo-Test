@@ -87,7 +87,6 @@ class Compito:
         self.sim = sim
         self.braccio = braccio
         self.posati = 0
-        # la percezione viene testata dalla posa iniziale del robot quindi torno alla posa iniziale ad ogni osservazione
         self.posa_iniziale = braccio.comando_giunti.copy()
 
     def quota_di_trasporto(self, oggetto, scena):
@@ -123,7 +122,6 @@ class Compito:
         """Prende l'oggetto dall'alto. Restituisce (True se dopo la chiusura le dita stringono qualcosa, l'oggetto
         rivisto da vicino): le sue misure servono anche alla posa, quelle della ricognizione sono meno precise."""
         b = self.braccio
-        # L'oggetto "rivisto" sostituisce quello della ricognizione
         b.pinza(MEZZA_APERTURA_MAX, secondi=0.1)
         oggetto = self.guarda_da_vicino(oggetto, z_tavolo)
         x, y = oggetto.centro
