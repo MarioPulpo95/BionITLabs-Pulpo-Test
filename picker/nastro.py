@@ -21,6 +21,7 @@ PAUSA_OSSERVAZIONI = 0.2    # s tra due immagini della camera head
 OSSERVAZIONI_MIN = 5        # immagini di fila dello stesso oggetto (~0.8 s) prima di misurarne la velocità
 Y_AGGANCIO_MAX = 0.25       # m: il braccio aggancia l'oggetto tra queste y, raggiungibili con la pinza verticale
 Y_AGGANCIO_MIN = -0.20
+Y_VISTA_INTERA = 0.30       # m: la camera head vede il nastro fino a y = 0.41; oltre 0.30 un oggetto può essere tagliato
 TEMPO_PER_ANDARE = 2.0      # s, stima per andare dalla posa iniziale sopra il nastro e fermarsi
 VELOCITA_MAX = 0.10         # m/s, per decidere quali oggetti si fa ancora in tempo a prendere
 DISCESA = 0.6               # s, dalla quota sopra l'oggetto alla quota di presa, seguendo il nastro
@@ -40,13 +41,14 @@ def oggetti_visti(sim, scena):
 
 def segui_il_prossimo(compito, scena):
     """Guarda il nastro finché il prossimo oggetto in arrivo, tra quelli che si fa ancora in tempo a prendere, non è
-    stato visto OSSERVAZIONI_MIN volte di fila. Restituisce la sua storia [(t, oggetto)] e tutti gli oggetti visti
-    nell'ultima immagine."""
+    stato visto OSSERVAZIONI_MIN volte di fila. Conto solo gli oggetti visti per intero: un oggetto che sta entrando
+    nell'immagine ne mostra solo una parte, il suo centro sembra avanzare più piano e la velocità risulta più bassa.
+    Restituisce la sua storia [(t, oggetto)] e tutti gli oggetti visti nell'ultima immagine."""
     y_limite = Y_AGGANCIO_MIN + VELOCITA_MAX * TEMPO_PER_ANDARE
     storia = []
     while True:
         tutti, sul_nastro = oggetti_visti(compito.sim, scena)
-        in_arrivo = [o for o in sul_nastro if o.centro[1] > y_limite]
+        in_arrivo = [o for o in sul_nastro if y_limite < o.centro[1] < Y_VISTA_INTERA]
         if in_arrivo:
             o = min(in_arrivo, key=lambda o: o.centro[1])
             if storia:
