@@ -20,7 +20,8 @@ SPAZIO_PALMO = 0.005        # m, distanza minima tra la cima dell'oggetto e il p
 PRESA_MINIMA = 0.004        # m, metà apertura: sotto, le dita si sono chiuse a vuoto
 TENTATIVI_MAX = 3           # per oggetto: poi lo si lascia stare
 PARETE = 0.005              # m, spessore delle pareti del contenitore (il fondo è spesso uguale)
-SPAZIO_INTORNO = 0.006      # m, spazio libero lasciato intorno all'oggetto posato, da pareti e altri oggetti
+SPAZIO_INTORNO = 0.006      # m, spazio libero lasciato tra l'oggetto posato e gli altri oggetti
+SPAZIO_PARETE = 0.003       # m, tra l'oggetto posato e le pareti: le pareti sono ferme e misurate entro ~3 mm
 PASSO_POSTI = 0.005         # m, passo della griglia dei posti possibili nel contenitore
 APERTURA_RILASCIO = 0.008   # m, al rilascio ogni dito si allontana di tanto dall'oggetto, non di più
 
@@ -52,7 +53,9 @@ def posto_nel_contenitore(contenitore, raggio, occupati):
     Se non c'è un posto libero, si sceglie quello con più spazio intorno."""
     c, s = np.cos(contenitore.angolo), np.sin(contenitore.angolo)
     asse_x, asse_y = np.array([c, s]), np.array([-s, c])
-    mezzo = max(contenitore.lato / 2 - PARETE - raggio - SPAZIO_INTORNO, 0.0)
+    # Verso le pareti basta un margine piccolo: con 6 mm come tra gli oggetti, in una scatola con 5 oggetti grandi
+    # quelli negli angoli restavano troppo verso il centro e per l'ultimo non c'era posto.
+    mezzo = max(contenitore.lato / 2 - PARETE - raggio - SPAZIO_PARETE, 0.0)
     passi = np.arange(-mezzo, mezzo + 1e-9, PASSO_POSTI) if mezzo > 0 else np.zeros(1)
     a, b = np.meshgrid(passi, passi)
     posti = np.column_stack([a.ravel(), b.ravel()])                         # nel riferimento del contenitore
