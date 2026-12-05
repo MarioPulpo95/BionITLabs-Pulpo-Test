@@ -3,7 +3,7 @@ e salva il grafico dell'inseguimento per docs/livello3.md.
 Serve matplotlib (solo per questo strumento): pip install matplotlib
 Uso: python tools/grafico_inseguimento.py docs/img/l3_inseguimento.png"""
 import os, sys, pathlib
-os.environ.setdefault("MUJOCO_GL", "glfw")
+os.environ.setdefault("MUJOCO_GL", "egl" if sys.platform.startswith("linux") else "glfw")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import numpy as np
 import matplotlib
