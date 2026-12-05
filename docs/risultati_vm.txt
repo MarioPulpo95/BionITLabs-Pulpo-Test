@@ -1,0 +1,44 @@
+Risultati di riferimento di ./run.sh sulla macchina della parte 1 (Linux, rendering EGL)
+Data: 2026-12-05. Commit: 2bbaf54 su main (Merge features/livello3).
+I commit successivi cambiano solo commenti, documenti e strumenti: il comportamento della soluzione è lo stesso.
+Il tempo simulato non dipende dalla macchina; il tempo reale sì.
+
+=== livello 1 (log completo in out/livello1.log)
+
+pub_L1_00: 5/5 nel contenitore, 77 s simulati, 18 s reali
+pub_L1_01: 3/3 nel contenitore, 48 s simulati, 10 s reali
+pub_L1_02: 4/4 nel contenitore, 62 s simulati, 13 s reali
+pub_L1_03: 3/3 nel contenitore, 49 s simulati, 10 s reali
+pub_L1_04: 4/4 nel contenitore, 62 s simulati, 14 s reali
+pub_L1_05: 3/3 nel contenitore, 42 s simulati, 10 s reali
+pub_L1_06: 5/5 nel contenitore, 76 s simulati, 18 s reali
+pub_L1_07: 4/4 nel contenitore, 55 s simulati, 14 s reali
+pub_L1_08: 4/4 nel contenitore, 57 s simulati, 13 s reali
+pub_L1_09: 5/5 nel contenitore, 79 s simulati, 17 s reali
+totale: 40/40 (100%)
+=== livello 2 (log completo in out/livello2.log)
+
+pub_L2_00: 3/3 nel contenitore, 45 s simulati, 11 s reali
+pub_L2_01: 3/3 nel contenitore, 45 s simulati, 11 s reali
+pub_L2_02: 5/5 nel contenitore, 73 s simulati, 17 s reali
+pub_L2_03: 3/3 nel contenitore, 45 s simulati, 10 s reali
+pub_L2_04: 3/3 nel contenitore, 44 s simulati, 11 s reali
+pub_L2_05: 3/3 nel contenitore, 43 s simulati, 10 s reali
+pub_L2_06: 5/5 nel contenitore, 73 s simulati, 17 s reali
+pub_L2_07: 3/3 nel contenitore, 46 s simulati, 10 s reali
+pub_L2_08: 5/5 nel contenitore, 72 s simulati, 17 s reali
+pub_L2_09: 3/3 nel contenitore, 49 s simulati, 10 s reali
+totale: 36/36 (100%)
+=== livello 3 (log completo in out/livello3.log)
+
+pub_L3_00: 5/5 nel contenitore, 150 s simulati, 116 s reali
+pub_L3_01: 4/4 nel contenitore, 150 s simulati, 117 s reali
+pub_L3_02: 4/4 nel contenitore, 150 s simulati, 120 s reali
+pub_L3_03: 3/3 nel contenitore, 150 s simulati, 127 s reali
+pub_L3_04: 5/5 nel contenitore, 150 s simulati, 112 s reali
+pub_L3_05: 5/5 nel contenitore, 150 s simulati, 113 s reali
+pub_L3_06: 6/6 nel contenitore, 150 s simulati, 101 s reali
+pub_L3_07: 5/5 nel contenitore, 150 s simulati, 109 s reali
+pub_L3_08: 5/5 nel contenitore, 150 s simulati, 111 s reali
+pub_L3_09: 4/4 nel contenitore, 150 s simulati, 121 s reali
+totale: 46/46 (100%)

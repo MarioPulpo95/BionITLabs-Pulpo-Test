@@ -11,6 +11,8 @@ Un solo comando installa le dipendenze (in `.venv`) ed esegue la soluzione sulle
 
 Per ogni livello stampa, scena per scena, quanti oggetti sono finiti nel contenitore e il tempo simulato, e salva il
 log completo in `out/livelloN.log`. Serve Python 3 con il modulo `venv`, come nella macchina della parte 1.
+L'output di riferimento sulla macchina della parte 1 (40/40, 36/36, 46/46) è in
+[docs/risultati_vm.txt](docs/risultati_vm.txt).
 
 ```
 solution.py         run(sim): il punto di ingresso
