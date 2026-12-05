@@ -12,6 +12,7 @@ class Oggetto:
     angolo_dita: float        # rad, direzione in cui chiudere le dita (lungo il lato corto dell'oggetto)
     larghezza: float          # m, ingombro lungo la direzione delle dita
     n_punti: int              # quanti punti 3D lo compongono: pochi punti = misura meno affidabile
+    raggio: float = 0.03      # m, visto dall'alto: distanza massima dei suoi punti dal centro (ingombro)
 
 
 @dataclass

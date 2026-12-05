@@ -19,10 +19,9 @@ SPAZIO_PUNTE = 0.004        # m, distanza minima tra la punta delle dita e il ta
 PRESA_MINIMA = 0.004        # m, metà apertura: sotto, le dita si sono chiuse a vuoto
 TENTATIVI_MAX = 3           # per oggetto: poi lo si lascia stare
 PARETE = 0.005              # m, spessore delle pareti del contenitore (il fondo è spesso uguale)
-
-# Dove posare gli oggetti nel contenitore, in metri dal suo centro e nel suo sistema di riferimento:
-# prima il centro, poi verso gli angoli, così gli oggetti non finiscono uno sopra l'altro.
-POSTI_NEL_CONTENITORE = [(0, 0), (0.065, 0.065), (-0.065, -0.065), (0.065, -0.065), (-0.065, 0.065)]
+SPAZIO_INTORNO = 0.006      # m, spazio libero lasciato intorno all'oggetto posato, da pareti e altri oggetti
+PASSO_POSTI = 0.005         # m, passo della griglia dei posti possibili nel contenitore
+APERTURA_RILASCIO = 0.008   # m, al rilascio ogni dito si allontana di tanto dall'oggetto, non di più
 
 
 def altezza_di_presa(oggetto):
@@ -40,11 +39,28 @@ def dentro_al_contenitore(punto, contenitore):
     return bool(np.all(np.abs(locale) < contenitore.lato / 2))
 
 
-def posto_nel_contenitore(contenitore, numero):
-    """Il punto (x, y) dove posare l'oggetto numero `numero`."""
-    a, b = POSTI_NEL_CONTENITORE[numero % len(POSTI_NEL_CONTENITORE)]
+def posto_nel_contenitore(contenitore, raggio, occupati):
+    """Il punto (x, y) dove posare un oggetto di ingombro `raggio`. `occupati` sono gli oggetti già nel contenitore.
+    Immagino una griglia di posti possibili tra quelli dove l'oggetto non tocca pareti e altri oggetti, scelgo
+    il più lontano dal centro. Così i primi oggetti vanno verso gli angoli e il centro resta libero per gli ultimi.
+    Se non c'è un posto libero, si sceglie quello con più spazio intorno."""
     c, s = np.cos(contenitore.angolo), np.sin(contenitore.angolo)
-    return contenitore.centro + np.array([c * a - s * b, s * a + c * b])
+    asse_x, asse_y = np.array([c, s]), np.array([-s, c])
+    mezzo = max(contenitore.lato / 2 - PARETE - raggio - SPAZIO_INTORNO, 0.0)
+    passi = np.arange(-mezzo, mezzo + 1e-9, PASSO_POSTI) if mezzo > 0 else np.zeros(1)
+    a, b = np.meshgrid(passi, passi)
+    posti = np.column_stack([a.ravel(), b.ravel()])                         # nel riferimento del contenitore
+    spazio = np.full(len(posti), np.inf)                                    # distanza libera dagli altri oggetti
+    for o in occupati:
+        d = o.centro - contenitore.centro
+        locale = np.array([d @ asse_x, d @ asse_y])
+        spazio = np.minimum(spazio, np.linalg.norm(posti - locale, axis=1) - o.raggio - raggio)
+    liberi = spazio >= SPAZIO_INTORNO
+    if liberi.any():
+        scelto = posti[liberi][np.argmax(np.linalg.norm(posti[liberi], axis=1))]
+    else:
+        scelto = posti[np.argmax(spazio)]
+    return contenitore.centro + scelto[0] * asse_x + scelto[1] * asse_y
 
 
 def scegli_oggetto(oggetti, scartati):
@@ -121,14 +137,19 @@ class Compito:
         """Porta l'oggetto in mano sopra il contenitore, lo abbassa fino a poco sopra il fondo e lo lascia."""
         b = self.braccio
         k = scena.contenitore
-        x, y = posto_nel_contenitore(k, self.posati)
+        dentro = [o for o in scena.oggetti if dentro_al_contenitore(o.centro, k)]
+        x, y = posto_nel_contenitore(k, oggetto.raggio, dentro)
         presa = altezza_di_presa(oggetto)                     # dal fondo dell'oggetto al punto di presa
         z_rilascio = scena.z_tavolo + PARETE + 0.015 + presa  # fondo dell'oggetto 15 mm sopra il fondo
+        # Dita lungo la diagonale, dal centro verso l'angolo: è la direzione con più spazio prima delle pareti
+        dx, dy = np.array([x, y]) - k.centro
+        angolo_dita = np.arctan2(dy, dx) if np.hypot(dx, dy) > 0.01 else k.angolo
 
-        b.vai_a([x, y, z_trasporto], k.angolo)
+        b.vai_a([x, y, z_trasporto], angolo_dita)
         b.attendi_arrivo()
         b.linea_retta([x, y, z_rilascio])
-        b.pinza(MEZZA_APERTURA_MAX, secondi=0.4)
+        # Apro di poco: in una scatola stretta le dita aperte del tutto (70 mm) toccherebbero le pareti
+        b.pinza(min(b.mezza_apertura + APERTURA_RILASCIO, MEZZA_APERTURA_MAX), secondi=0.4)
         b.linea_retta([x, y, z_trasporto])
         self.posati += 1
 
