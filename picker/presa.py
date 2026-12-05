@@ -111,7 +111,8 @@ class Compito:
         return nuovo
 
     def prendi(self, oggetto, z_tavolo, z_trasporto):
-        """Prende l'oggetto dall'alto. Restituisce True se dopo la chiusura le dita stringono qualcosa."""
+        """Prende l'oggetto dall'alto. Restituisce (True se dopo la chiusura le dita stringono qualcosa, l'oggetto
+        rivisto da vicino): le sue misure servono anche alla posa, quelle della ricognizione sono meno precise."""
         b = self.braccio
         # L'oggetto "rivisto" sostituisce quello della ricognizione
         b.pinza(MEZZA_APERTURA_MAX, secondi=0.1)
@@ -121,17 +122,17 @@ class Compito:
         z_sopra = max(z_tavolo + oggetto.altezza + MARGINE_SOPRA, z_presa + 0.04)
 
         if not b.vai_a([x, y, z_sopra], oggetto.angolo_dita):
-            return False
+            return False, oggetto
         b.attendi_arrivo()
         if not b.linea_retta([x, y, z_presa]):
-            return False
+            return False, oggetto
         b.attendi_arrivo()
         b.pinza(0.0, secondi=0.6)
         presa = b.mezza_apertura > PRESA_MINIMA
         log.info("presa a (%.3f, %.3f): dita aperte di %.0f mm -> %s", x, y, 2000 * b.mezza_apertura,
                  "ok" if presa else "a vuoto")
         b.linea_retta([x, y, z_trasporto])
-        return presa and b.mezza_apertura > PRESA_MINIMA          # ancora in mano dopo la salita?
+        return presa and b.mezza_apertura > PRESA_MINIMA, oggetto  # ancora in mano dopo la salita?
 
     def posa(self, oggetto, scena, z_trasporto):
         """Porta l'oggetto in mano sopra il contenitore, lo abbassa fino a poco sopra il fondo e lo lascia.
@@ -184,8 +185,11 @@ class Compito:
             log.info("oggetto in (%.3f, %.3f), alto %.0f mm: tentativo %d, t = %.1f s", *oggetto.centro,
                      oggetto.altezza * 1000, tentativi[chiave], self.sim.time)
             z_trasporto = self.quota_di_trasporto(oggetto, scena)
-            if self.prendi(oggetto, scena.z_tavolo, z_trasporto):
-                self.posa(oggetto, scena, z_trasporto)
+            # Alla posa passo l'oggetto rivisto da vicino: il raggio visto dalla camera head è gonfiato per le
+            # tazze (fino a 43 mm invece di 26), e con quel raggio una tazza non sta in un angolo
+            presa, rivisto = self.prendi(oggetto, scena.z_tavolo, z_trasporto)
+            if presa:
+                self.posa(rivisto, scena, z_trasporto)
             else:
                 self.braccio.pinza(MEZZA_APERTURA_MAX, secondi=0.2)
                 if tentativi[chiave] >= TENTATIVI_MAX:
