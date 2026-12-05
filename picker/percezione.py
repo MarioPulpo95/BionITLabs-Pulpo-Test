@@ -175,8 +175,12 @@ def descrivi_oggetto(p, z_tavolo):
     asse_corto = autovettori[:, 0]                                 # eigh ordina gli autovalori dal più piccolo
     angolo_dita = float(np.arctan2(asse_corto[1], asse_corto[0]))
     larghezza = float(np.ptp(cima[:, :2] @ asse_corto))
+    # Ingombro: quanto si allontanano dal centro i punti di tutto l'oggetto, visto dall'alto.
+    # Vale per qualsiasi rotazione dell'oggetto: serve a decidere dove c'è posto nel contenitore.
+    # 99° percentile: con il 95° si tagliavano gli angoli dei blocchi.
+    raggio = float(np.percentile(np.linalg.norm(p[:, :2] - centro, axis=1), 99))
     return Oggetto(centro=centro, altezza=float(z_cima - z_tavolo), angolo_dita=angolo_dita, larghezza=larghezza,
-                   n_punti=len(p))
+                   n_punti=len(p), raggio=raggio)
 
 
 # tutto insieme

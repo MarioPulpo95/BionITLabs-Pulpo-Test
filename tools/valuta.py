@@ -10,24 +10,48 @@ os.environ.setdefault("MUJOCO_GL", "egl" if sys.platform.startswith("linux") els
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
+import mujoco
 import numpy as np
 
 import solution
 from env import Sim, load_scenes
 
 
-def oggetti_dentro(sim, scena):
-    """Quanti oggetti hanno la base dentro il contenitore."""
+def quota_della_base(sim, i):
+    """Quota del punto più basso dell'oggetto i, qualunque sia la sua rotazione. Non uso l'origine del corpo: per la
+    palla è il punto più basso solo finché non rotola (una palla ruotata di 136° ha l'origine sopra il centro)."""
+    m, d = sim.model, sim.data
+    corpo = m.body(f"object{i}").id
+    piu_basso = np.inf
+    for g in np.flatnonzero(m.geom_bodyid == corpo):
+        asse_z = d.geom_xmat[g].reshape(3, 3)[2]              # componenti verticali degli assi del geom
+        dimensioni = m.geom_size[g]
+        if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_SPHERE:
+            sotto = dimensioni[0]
+        elif m.geom_type[g] == mujoco.mjtGeom.mjGEOM_CYLINDER:  # raggio, mezza altezza
+            sotto = abs(asse_z[2]) * dimensioni[1] + np.sqrt(max(0.0, 1 - asse_z[2] ** 2)) * dimensioni[0]
+        else:                                                  # box: mezze dimensioni
+            sotto = np.abs(asse_z) @ dimensioni
+        piu_basso = min(piu_basso, d.geom_xpos[g][2] - sotto)
+    return piu_basso
+
+
+def posizione_nel_contenitore(sim, scena, i):
+    """Centro di massa dell'oggetto i nel riferimento del contenitore (x, y), quota della base sopra il tavolo e se è
+    dentro: centro di massa dentro il quadrato e base sotto il bordo."""
     k = scena["container"]
     c, s = np.cos(k["yaw"]), np.sin(k["yaw"])
-    dentro = 0
-    for i in range(len(scena["objects"])):
-        x, y, z = sim.data.body(f"object{i}").xpos
-        dx, dy = x - k["x"], y - k["y"]
-        locale = np.array([c * dx + s * dy, -s * dx + c * dy])
-        if np.all(np.abs(locale) < k["side"] / 2) and z < scena["table_z"] + k["height"]:
-            dentro += 1
-    return dentro
+    x, y, _ = sim.data.body(f"object{i}").xipos
+    dx, dy = x - k["x"], y - k["y"]
+    locale = np.array([c * dx + s * dy, -s * dx + c * dy])
+    base = quota_della_base(sim, i) - scena["table_z"]
+    dentro = bool(np.all(np.abs(locale) < k["side"] / 2) and base < k["height"])
+    return locale, base, dentro
+
+
+def oggetti_dentro(sim, scena):
+    """Quanti oggetti sono dentro il contenitore."""
+    return sum(posizione_nel_contenitore(sim, scena, i)[2] for i in range(len(scena["objects"])))
 
 
 def main():
