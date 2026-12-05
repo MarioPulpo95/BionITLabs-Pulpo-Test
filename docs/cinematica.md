@@ -114,10 +114,3 @@ robot.
 L'ottimizzatore scende nel minimo più vicino alla partenza, e possono esserci più minimi (gomito in alto o in basso,
 base girata). `ik_dall_alto` prova quindi due partenze, gli angoli attuali e una posa con la base girata verso il
 punto, e tiene la soluzione meno inclinata, scartando quelle sopra 40°.
-
-## Prima versione
-
-La prima IK era differenziale: passi `Δq = Jᵀ(JJᵀ + λI)⁻¹e`, con la posizione come compito principale e la
-verticalità risolta nello spazio nullo (`N = I − J⁺J`). Dava gli stessi risultati, ma serviva anche una gestione a
-mano dei limiti dei giunti: joint5 si bloccava al limite. L'ottimizzazione vincolata è più corta e i limiti li gestisce
-il solver; costa ~40 ms per IK invece di ~16 ms, tempo di calcolo e non simulato.
