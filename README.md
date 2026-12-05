@@ -19,6 +19,7 @@ picker/             la soluzione: robot.py (cinematica e movimenti), percezione.
 tools/              strumenti per misurare e guardare la soluzione (non ne fanno parte)
 tests/              prove della cinematica e della percezione
 docs/               come funziona ogni parte e come ci sono arrivato, con le misure
+RELAZIONE.pdf       la relazione (2 pagine); il sorgente è RELAZIONE.md
 ```
 
 Gli strumenti più utili:
@@ -28,6 +29,7 @@ Gli strumenti più utili:
 | `python tools/valuta.py 2`                      | esegue le scene del livello 2 e conta gli oggetti nel contenitore |
 | `python tools/controlla_pose.py 1 1`            | dopo ogni posa, dove sono davvero gli oggetti (scena 1, livello 1) |
 | `python tools/guarda_soluzione.py 2 6 1`        | la scena in una finestra MuJoCo (serve uno schermo)              |
+| `python tools/relazione_pdf.py`                 | rigenera RELAZIONE.pdf da RELAZIONE.md (serve `pip install markdown`) |
 
 `valuta.py` e `controlla_pose.py` leggono le posizioni vere degli oggetti dalla simulazione, solo per contarli: la
 soluzione usa soltanto le camere.

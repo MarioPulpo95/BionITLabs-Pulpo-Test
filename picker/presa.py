@@ -147,7 +147,7 @@ class Compito:
         """Porta l'oggetto in mano sopra il contenitore, lo abbassa fino a poco sopra il fondo e lo lascia.
         Sul posto porto il fondo dell'oggetto, non il punto di presa: vicino alla base la pinza può essere inclinata
         anche di qualche grado, e il fondo di una bottiglia presa a metà si sposterebbe di qualche mm, 
-        abbastanza per finire sulla parete di una scatola stretta."""
+        abbastanza per finire sulla parete di una scatola stretta. Restituisce il posto scelto."""
         b = self.braccio
         k = scena.contenitore
         dentro = [o for o in scena.oggetti if dentro_al_contenitore(o.centro, k)]
@@ -171,6 +171,7 @@ class Compito:
         x_ora, y_ora, _ = b.posa()[0]
         b.linea_retta([x_ora, y_ora, z_trasporto])
         self.posati += 1
+        return np.array([x, y])
 
     def esegui(self):
         scartati, tentativi = [], {}
@@ -183,6 +184,10 @@ class Compito:
             if scena.contenitore is None:
                 log.error("contenitore non trovato: mi fermo")
                 return
+            if scena.nastro is not None:
+                # livello 3: gli oggetti arrivano dal nastro, si prendono mentre passano
+                from .nastro import esegui_sul_nastro
+                return esegui_sul_nastro(self, scena)
             fuori = [o for o in scena.oggetti if not dentro_al_contenitore(o.centro, scena.contenitore)]
             oggetto = scegli_oggetto(fuori, scartati)
             if oggetto is None:
