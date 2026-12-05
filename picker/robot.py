@@ -203,6 +203,25 @@ class Braccio:
                 self.avanza(1)
         return True
 
+    def segui(self, traiettoria, durata, angolo_dita, chiudi_dopo=None, punto=PUNTO_PRESA):
+        """`punto` della pinza segue `traiettoria(t)` (t in s da adesso) per `durata` s, con una IK ogni 20 ms come
+        in linea_retta: serve per prendere un oggetto che si muove. Da `chiudi_dopo` s in poi la pinza si chiude
+        mentre il braccio continua a seguire. Restituisce False se un punto non è raggiungibile."""
+        for i in range(1, max(1, int(round(durata / 0.02))) + 1):
+            t = i * 0.02
+            if chiudi_dopo is not None and t >= chiudi_dopo:
+                self.comando_pinza = 0.0
+            angoli, riuscita, _ = self.cinematica.ik(np.asarray(traiettoria(t), float), angolo_dita,
+                                                     self.comando_giunti, punto)
+            if not riuscita:
+                log.warning("inseguimento interrotto: %s non raggiungibile", np.round(traiettoria(t), 3))
+                return False
+            precedenti = self.comando_giunti.copy()
+            for k in range(1, 11):
+                self.comando_giunti = precedenti + (angoli - precedenti) * k / 10
+                self.avanza(1)
+        return True
+
     def pinza(self, mezza_apertura, secondi=0.4):
         """Comanda la pinza (0 = chiusa, 0.035 = tutta aperta) e aspetta che si muova."""
         self.comando_pinza = float(np.clip(mezza_apertura, 0.0, MEZZA_APERTURA_MAX))

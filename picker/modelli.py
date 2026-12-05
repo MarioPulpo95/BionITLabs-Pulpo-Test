@@ -24,7 +24,15 @@ class Contenitore:
 
 
 @dataclass
+class Nastro:
+    x: float                  # m, centro del nastro lungo x: il nastro corre lungo y, verso -y
+    larghezza: float          # m
+    altezza: float            # m, quota della superficie del nastro sopra il tavolo
+
+
+@dataclass
 class Scena:
     z_tavolo: float                   # m, quota della superficie del tavolo
     oggetti: list                     # lista di Oggetto
     contenitore: Contenitore | None   # None se non è stato trovato
+    nastro: Nastro | None = None      # None se non c'è (livelli 1 e 2)

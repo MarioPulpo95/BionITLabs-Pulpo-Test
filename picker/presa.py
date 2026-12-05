@@ -183,6 +183,10 @@ class Compito:
             if scena.contenitore is None:
                 log.error("contenitore non trovato: mi fermo")
                 return
+            if scena.nastro is not None:
+                # livello 3: gli oggetti arrivano dal nastro, si prendono mentre passano
+                from .nastro import esegui_sul_nastro
+                return esegui_sul_nastro(self, scena)
             fuori = [o for o in scena.oggetti if not dentro_al_contenitore(o.centro, scena.contenitore)]
             oggetto = scegli_oggetto(fuori, scartati)
             if oggetto is None:

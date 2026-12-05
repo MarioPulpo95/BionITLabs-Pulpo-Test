@@ -11,7 +11,7 @@ import logging
 import numpy as np
 from scipy import ndimage
 
-from .modelli import Contenitore, Oggetto, Scena
+from .modelli import Contenitore, Nastro, Oggetto, Scena
 
 log = logging.getLogger(__name__)
 
@@ -20,6 +20,8 @@ SATURAZIONE_MIN = 0.35          # sotto questa saturazione il colore è grigio/b
 TINTA_CONTENITORE = (200, 250)  # gradi: intervallo di tinta del blu del contenitore
 CELLA_GRIGLIA = 0.004           # m, lato delle celle della griglia vista dall'alto per separare gli oggetti
 PUNTI_MIN_OGGETTO = 60          # gruppi più piccoli sono rumore
+LUMINOSITA_NASTRO = 0.35        # il nastro è grigio scuro: sotto questa luminosità e poco saturo
+PUNTI_MIN_NASTRO = 5000         # dalla camera head il nastro dà ~40000 punti
 
 
 # --- dalla camera ai punti 3D -------------------------------------------------------------------------------------
@@ -125,6 +127,28 @@ def trova_contenitore(punti, colori, z_tavolo):
     return Contenitore(centro=centro, lato=lato, angolo=float(angolo), altezza=altezza)
 
 
+# nastro
+def trova_nastro(punti, colori, z_tavolo):
+    """Il nastro (livello 3) è una striscia grigio scuro lungo y, rialzata di qualche cm sul tavolo. Cerco i punti scuri
+    e poco saturi tra 1.5 e 6 cm sopra il tavolo: il centro lungo x è la classe più piena dell'istogramma in x, la
+    larghezza la parte centrale dei punti vicini. Restituisce None se non c'è."""
+    saturazione, _ = saturazione_e_tinta(colori)
+    scuro = (saturazione < SATURAZIONE_MIN) & (colori.max(axis=1) < LUMINOSITA_NASTRO)
+    scuro &= (punti[:, 2] > z_tavolo + 0.015) & (punti[:, 2] < z_tavolo + 0.06)
+    if scuro.sum() < PUNTI_MIN_NASTRO:
+        return None
+    p = punti[scuro]
+    conteggi, bordi = np.histogram(p[:, 0], bins=np.arange(-0.2, 0.8, 0.01))
+    x_moda = bordi[np.argmax(conteggi)] + 0.005
+    vicini = p[np.abs(p[:, 0] - x_moda) < 0.12]
+    y_basso, y_alto = np.percentile(vicini[:, 1], [1, 99])
+    if len(vicini) < PUNTI_MIN_NASTRO or y_alto - y_basso < 0.4:  # una striscia lunga, non una macchia scura
+        return None
+    x_basso, x_alto = np.percentile(vicini[:, 0], [2, 98])
+    return Nastro(x=float((x_basso + x_alto) / 2), larghezza=float(x_alto - x_basso),
+                  altezza=float(np.median(vicini[:, 2]) - z_tavolo))
+
+
 # oggetti
 def punti_degli_oggetti(punti, colori, z_tavolo):
     """Punti che appartengono a qualche oggetto: colore da oggetto e sopra il tavolo."""
@@ -221,6 +245,8 @@ def osserva_scena(sim, braccio):
     z_tavolo = stima_altezza_tavolo(punti, colori)
     contenitore = trova_contenitore(punti, colori, z_tavolo)
     oggetti = trova_oggetti(punti, colori, z_tavolo)
-    log.info("tavolo a z = %.3f m, %d oggetti, contenitore %s", z_tavolo, len(oggetti),
-             "trovato" if contenitore else "non trovato")
-    return Scena(z_tavolo=z_tavolo, oggetti=oggetti, contenitore=contenitore)
+    nastro = trova_nastro(punti, colori, z_tavolo)
+    log.info("tavolo a z = %.3f m, %d oggetti, contenitore %s%s", z_tavolo, len(oggetti),
+             "trovato" if contenitore else "non trovato",
+             f", nastro a x = {nastro.x:.3f} m largo {1000 * nastro.larghezza:.0f} mm" if nastro else "")
+    return Scena(z_tavolo=z_tavolo, oggetti=oggetti, contenitore=contenitore, nastro=nastro)
