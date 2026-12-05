@@ -8,7 +8,7 @@ import logging
 import numpy as np
 
 from .percezione import nuvola_di_punti, osserva_scena, trova_oggetti
-from .robot import DIST_PUNTA_DITA, DIST_PUNTO_PRESA, MEZZA_APERTURA_MAX, PUNTO_PRESA
+from .robot import DIST_PALMO, DIST_PUNTA_DITA, DIST_PUNTO_PRESA, MEZZA_APERTURA_MAX, PUNTO_PRESA
 
 log = logging.getLogger(__name__)
 
@@ -16,6 +16,7 @@ ALTEZZA_SICURA = 0.20       # m sopra il tavolo: a questa quota il punto di pres
 MARGINE_SOPRA = 0.06        # m, il punto di presa si ferma sopra la cima dell'oggetto prima di scendere
 DISTANZA_OSSERVAZIONE = 0.28  # m, da quanto lontano la camera del polso riguarda un oggetto prima di prenderlo
 SPAZIO_PUNTE = 0.004        # m, distanza minima tra la punta delle dita e il tavolo
+SPAZIO_PALMO = 0.005        # m, distanza minima tra la cima dell'oggetto e il palmo
 PRESA_MINIMA = 0.004        # m, metà apertura: sotto, le dita si sono chiuse a vuoto
 TENTATIVI_MAX = 3           # per oggetto: poi lo si lascia stare
 PARETE = 0.005              # m, spessore delle pareti del contenitore (il fondo è spesso uguale)
@@ -25,10 +26,15 @@ APERTURA_RILASCIO = 0.008   # m, al rilascio ogni dito si allontana di tanto dal
 
 
 def altezza_di_presa(oggetto):
-    """Quota del punto di presa sopra il tavolo: a metà oggetto, ma non così in basso che le punte tocchino il tavolo
-    (le punte sono DIST_PUNTA_DITA - DIST_PUNTO_PRESA = 23 mm sotto il punto di presa)."""
+    """Quota del punto di presa sopra il tavolo: a metà oggetto, ma
+    - non così in basso che le punte tocchino il tavolo (le punte sono DIST_PUNTA_DITA - DIST_PUNTO_PRESA = 23 mm sotto
+      il punto di presa);
+    - non così in basso che la cima arrivi al palmo (che è DIST_PUNTO_PRESA - DIST_PALMO = 52 mm sopra il punto di
+      presa). Esempio: bottiglia di 167 mm -> a metà sarebbe 84 mm, ma la cima finirebbe 83 mm sopra il punto di
+      presa, contro il palmo: la prendo a 167 - 52 + 5 = 120 mm."""
     minimo = DIST_PUNTA_DITA - DIST_PUNTO_PRESA + SPAZIO_PUNTE
-    return max(oggetto.altezza / 2, minimo)
+    sotto_al_palmo = oggetto.altezza - (DIST_PUNTO_PRESA - DIST_PALMO - SPAZIO_PALMO)
+    return max(oggetto.altezza / 2, sotto_al_palmo, minimo)
 
 
 def dentro_al_contenitore(punto, contenitore):

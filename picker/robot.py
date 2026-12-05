@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 GIUNTI_BRACCIO = [f"joint{i}" for i in range(1, 7)]
 DIST_PUNTA_DITA = 0.135     # m, da link6 alla punta delle dita, lungo l'asse z di link6
 DIST_PUNTO_PRESA = 0.112    # m, centro dei polpastrelli (vanno da 0.075 a 0.135): il punto che porto sull'oggetto
+DIST_PALMO = 0.060          # m, da link6 alla fine del corpo del polso, tra le dita: la cima dell'oggetto non deve arrivarci
 MEZZA_APERTURA_MAX = 0.035  # m, metà dell'apertura massima (70 mm / 2): ctrl[6] vuole la metà dell'apertura
 PUNTO_PRESA = np.array([0, 0, DIST_PUNTO_PRESA])  # lo stesso punto, nel frame di link6
 PASSO_SIM = 0.002           # s, un passo di simulazione
