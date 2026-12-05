@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 
 ALTEZZA_SICURA = 0.20       # m sopra il tavolo: a questa quota il punto di presa si sposta tra oggetto e contenitore
 MARGINE_SOPRA = 0.06        # m, il punto di presa si ferma sopra la cima dell'oggetto prima di scendere
-ALTEZZA_OSSERVAZIONE = 0.22 # m, il punto di presa sopra la cima quando la camera del polso guarda da vicino
+DISTANZA_OSSERVAZIONE = 0.28  # m, da quanto lontano la camera del polso riguarda un oggetto prima di prenderlo
 SPAZIO_PUNTE = 0.004        # m, distanza minima tra la punta delle dita e il tavolo
 PRESA_MINIMA = 0.004        # m, metà apertura: sotto, le dita si sono chiuse a vuoto
 TENTATIVI_MAX = 3           # per oggetto: poi lo si lascia stare
@@ -74,11 +74,14 @@ class Compito:
         return scena.z_tavolo + max(ALTEZZA_SICURA, altezza_di_presa(oggetto) + piu_alto + 0.03)
 
     def guarda_da_vicino(self, oggetto, z_tavolo):
-        """Porta la pinza sopra l'oggetto e lo riguarda con la camera del polso, dall'alto: da lì si vede tutta la
-        cima e il centro è più preciso. La camera dev'essere a più di 0.2 m dalla cima, sotto non misura: con il punto di presa
-        ALTEZZA_OSSERVAZIONE sopra la cima, la camera (che sta sopra il punto di presa) è a ~0.3 m."""
+        """Riguarda l'oggetto con la camera del polso, dall'alto: da lì si vede tutta la cima e il centro è più preciso.
+        Alla IK chiedo di portare sulla cima il punto DISTANZA_OSSERVAZIONE davanti alla camera, non il punto di presa:
+        la camera è montata di lato e, quando il braccio è inclinato, guarderebbe altrove. La distanza deve superare
+        0.2 m, sotto la camera non misura."""
         x, y = oggetto.centro
-        if not self.braccio.vai_a([x, y, z_tavolo + oggetto.altezza + ALTEZZA_OSSERVAZIONE], oggetto.angolo_dita):
+        davanti_alla_camera = self.braccio.cinematica.punto_davanti_alla_camera(DISTANZA_OSSERVAZIONE)
+        if not self.braccio.vai_a([x, y, z_tavolo + oggetto.altezza], oggetto.angolo_dita,
+                                  punto=davanti_alla_camera):
             return oggetto
         self.braccio.attendi_arrivo()
         punti, colori = nuvola_di_punti(self.sim, "wrist")
