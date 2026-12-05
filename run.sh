@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installa ed esegue la soluzione sulle scene di esempio, sulla macchina della parte 1 (Linux, rendering EGL).
+# Installa ed esegue la soluzione sulle scene di esempio, VM della parte 1 (Linux, rendering EGL).
 #   ./run.sh            livelli 1, 2 e 3
 #   ./run.sh 2          solo il livello 2
 # Per ogni livello stampa il riepilogo per scena e salva il log completo in out/livelloN.log.
