@@ -1,7 +1,7 @@
-"""Il braccio: cinematica della PiPER (calcolata dal suo stesso modello MuJoCo) e movimenti fluidi tramite sim.data.ctrl.
+"""Cinematica della PiPER (calcolata dal suo stesso modello MuJoCo) e movimenti fluidi tramite sim.data.ctrl.
 
 Qui leggo solo lo stato del robot (angoli dei giunti e modello cinematico), cioè quello che su un robot vero darebbero
-gli encoder e l'URDF. Niente su oggetti o contenitore viene letto dalla simulazione: quelli si vedono con le camere.
+gli encoder e l'URDF.
 """
 import logging
 
@@ -15,6 +15,7 @@ GIUNTI_BRACCIO = [f"joint{i}" for i in range(1, 7)]
 DIST_PUNTA_DITA = 0.135     # m, da link6 alla punta delle dita, lungo l'asse z di link6
 DIST_PUNTO_PRESA = 0.112    # m, centro dei polpastrelli (vanno da 0.075 a 0.135): il punto che porto sull'oggetto
 MEZZA_APERTURA_MAX = 0.035  # m, metà dell'apertura massima (70 mm / 2): ctrl[6] vuole la metà dell'apertura
+PUNTO_PRESA = np.array([0, 0, DIST_PUNTO_PRESA])  # lo stesso punto, nel frame di link6
 PASSO_SIM = 0.002           # s, un passo di simulazione
 INCLINAZIONE_MAX = 40       # gradi: oltre, la presa dall'alto non ha più senso
 PESO_VERTICALE = 20         # nel costo della IK: 10° di inclinazione valgono ~0.3, cioè meno di 1 mm di errore
@@ -34,17 +35,32 @@ class Cinematica:
         self.limiti = list(zip(self.limite_min, self.limite_max))
         self.id_link6 = modello.body("link6").id
 
-    def posa_pinza(self, angoli, distanza=DIST_PUNTO_PRESA):
-        """Cinematica diretta: dagli angoli dei giunti al punto della pinza (a `distanza` lungo l'asse z di link6) e
-        alla rotazione R di link6. Colonne di R = assi della pinza nel mondo: z = dove punta, y = dove si chiudono
-        le dita."""
+    def posa_pinza(self, angoli, punto=PUNTO_PRESA):
+        """Cinematica diretta: dagli angoli dei giunti alla posizione nel mondo di `punto` (un punto solidale alla
+        pinza, dato nel frame di link6: di solito il punto di presa) e alla rotazione R di link6.
+        Colonne di R = assi della pinza nel mondo: z = dove punta, y = dove si chiudono le dita."""
         self.dati.qpos[self.indici_qpos] = angoli
         mujoco.mj_kinematics(self.modello, self.dati)
         R = self.dati.xmat[self.id_link6].reshape(3, 3).copy()
-        posizione = self.dati.xpos[self.id_link6] + R[:, 2] * distanza
+        posizione = self.dati.xpos[self.id_link6] + R @ punto
         return posizione, R
 
-    def ik(self, obiettivo, angolo_dita, partenza, distanza=DIST_PUNTO_PRESA):
+    def punto_davanti_alla_camera(self, distanza):
+        """Il punto a `distanza` davanti alla camera del polso, lungo il suo asse ottico, nel frame di link6.
+        Portando questo punto sopra un oggetto con la IK, la camera lo guarda da `distanza`, anche quando la
+        pinza è inclinata. Posizione e direzione della camera le leggo dal modello (la camera MuJoCo guarda lungo
+        il suo -z)."""
+        mujoco.mj_kinematics(self.modello, self.dati)
+        mujoco.mj_comPos(self.modello, self.dati)
+        mujoco.mj_camlight(self.modello, self.dati)                 # posizione e orientamento delle camere
+        id_camera = self.modello.camera("wrist_depth").id
+        R_link6 = self.dati.xmat[self.id_link6].reshape(3, 3)
+        R_camera = self.dati.cam_xmat[id_camera].reshape(3, 3)
+        posizione = R_link6.T @ (self.dati.cam_xpos[id_camera] - self.dati.xpos[self.id_link6])
+        direzione = R_link6.T @ -R_camera[:, 2]
+        return posizione + distanza * direzione
+
+    def ik(self, obiettivo, angolo_dita, partenza, punto=PUNTO_PRESA):
         """Cinematica inversa: cerco gli angoli che minimizzano un costo.
 
           costo = (errore di posizione in mm)²                 deve diventare ~0: pesa più di tutto
@@ -54,14 +70,11 @@ class Cinematica:
 
         La PiPER punta dritta in giù solo vicino al tavolo (limite del polso): più in alto la verticale non si
         raggiunge, e il minimo del costo è la pinza meno inclinata che arriva comunque sull'obiettivo
-        (es. a 20 cm d'altezza: joint5 al limite di 1.22 rad, pinza inclinata di ~13°).
-        L-BFGS-B rispetta da solo i limiti dei giunti (bounds). Ragionamento ed esempi in docs/cinematica.md.
-        Restituisce (angoli, riuscita, inclinazione in gradi).
         """
         direzione_dita = np.array([np.cos(angolo_dita), np.sin(angolo_dita), 0.0])
 
         def costo(angoli):
-            posizione, R = self.posa_pinza(angoli, distanza)
+            posizione, R = self.posa_pinza(angoli, punto)
             errore_mm = np.linalg.norm(posizione - obiettivo) * 1000
             errore_verticale = 1 + R[2, 2]
             errore_dita = 1 - (R[:, 1] @ direzione_dita) ** 2
@@ -69,19 +82,18 @@ class Cinematica:
 
         risultato = minimize(costo, partenza, method="L-BFGS-B", bounds=self.limiti)
         angoli = risultato.x
-        posizione, R = self.posa_pinza(angoli, distanza)
+        posizione, R = self.posa_pinza(angoli, punto)
         errore = np.linalg.norm(posizione - obiettivo)
         # inclinazione = angolo tra l'asse della pinza (colonna z di R) e la verticale (0,0,-1): cos = -R[2,2]
         inclinazione = float(np.degrees(np.arccos(np.clip(-R[2, 2], -1, 1))))
         return angoli, errore < 1e-3, inclinazione
 
-    def ik_dall_alto(self, obiettivo, angolo_dita, angoli_attuali, distanza=DIST_PUNTO_PRESA):
+    def ik_dall_alto(self, obiettivo, angolo_dita, angoli_attuali, punto=PUNTO_PRESA):
         """Come ik(), ma prova due partenze (la posa attuale e una posa "ragionevole" verso l'obiettivo) e tiene la
-        soluzione meno inclinata: l'ottimizzazione trova il minimo vicino alla partenza, non sempre il migliore.
-        Restituisce (angoli, riuscita)."""
+        soluzione meno inclinata: l'ottimizzazione trova il minimo vicino alla partenza, non sempre il migliore."""
         migliore = None
         for partenza in (angoli_attuali, self.posa_di_partenza_verso(obiettivo)):
-            angoli, riuscita, inclinazione = self.ik(obiettivo, angolo_dita, partenza, distanza)
+            angoli, riuscita, inclinazione = self.ik(obiettivo, angolo_dita, partenza, punto)
             if riuscita and inclinazione < INCLINAZIONE_MAX and (migliore is None or inclinazione < migliore[1]):
                 migliore = (angoli, inclinazione)
         if migliore is None:
@@ -97,9 +109,8 @@ class Cinematica:
 
 
 class Braccio:
-    """Muove il braccio con comandi di posizione. Ogni movimento fa avanzare la simulazione.
-    Se impostata, `ogni_20ms` viene chiamata ogni 10 passi: per esempio per aggiornare il viewer mentre il braccio
-    si muove."""
+    """Muove il braccio con comandi di posizione. Ogni movimento fa andare avanti la simulazione.
+    Se impostata, `ogni_20ms` viene chiamata ogni 10 step"""
 
     def __init__(self, sim):
         self.sim = sim
@@ -111,7 +122,7 @@ class Braccio:
     # stato
     @property
     def angoli_giunti(self):
-        """Angoli misurati dei 6 giunti (gli "encoder")."""
+        """Angoli misurati dei 6 giunti."""
         return np.array(self.sim.data.qpos[self.cinematica.indici_qpos])
 
     @property
@@ -119,8 +130,8 @@ class Braccio:
         """Metà dell'apertura attuale della pinza, in metri: ~0 vuol dire chiusa a vuoto."""
         return float(self.sim.data.qpos[self.sim.model.joint("joint7").qposadr[0]])
 
-    def posa(self, distanza=DIST_PUNTO_PRESA):
-        return self.cinematica.posa_pinza(self.angoli_giunti, distanza)
+    def posa(self, punto=PUNTO_PRESA):
+        return self.cinematica.posa_pinza(self.angoli_giunti, punto)
 
     # comandi di basso livello
     def avanza(self, passi=1):
@@ -159,17 +170,17 @@ class Braccio:
             self.comando_giunti = angoli_iniziali + (angoli_finali - angoli_iniziali) * s
             self.avanza(1)
 
-    def vai_a(self, obiettivo, angolo_dita, velocita=1.5):
-        """Porta la pinza (più verticale possibile) sull'obiettivo con un movimento nei giunti.
-        Restituisce False, senza muoversi, se l'obiettivo non è raggiungibile."""
-        angoli, riuscita = self.cinematica.ik_dall_alto(np.asarray(obiettivo, float), angolo_dita, self.comando_giunti)
+    def vai_a(self, obiettivo, angolo_dita, velocita=1.5, punto=PUNTO_PRESA):
+        """Porta `punto` della pinza (di solito il punto di presa) sull'obiettivo, con la pinza più verticale
+        possibile e con un movimento nei giunti. Restituisce False, senza muoversi, se non è raggiungibile."""
+        angoli, riuscita = self.cinematica.ik_dall_alto(np.asarray(obiettivo, float), angolo_dita, self.comando_giunti,
+                                                        punto)
         if riuscita:
             self.muovi_giunti(angoli, velocita)
         return riuscita
 
     def linea_retta(self, arrivo, velocita=0.15):
-        """Il punto di presa va in linea retta fino ad `arrivo` a circa `velocita` m/s, con le dita orientate come
-        adesso: serve per scendere sull'oggetto e risalire senza urtare niente.
+        """Il punto di presa va in linea retta fino ad `arrivo` a circa `velocita` m/s: serve per scendere sull'oggetto e risalire senza urtare niente.
         La retta è divisa in tratti da 20 ms: per ogni tratto una IK, partendo dagli angoli del tratto precedente. Restituisce False se un punto della retta non è raggiungibile."""
         inizio, R = self.cinematica.posa_pinza(self.comando_giunti)
         angolo_dita = np.arctan2(R[1, 1], R[0, 1])       # direzione attuale delle dita (colonna y di R)
