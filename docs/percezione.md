@@ -1,8 +1,8 @@
 # Percezione
 
 Note sul modulo `picker/percezione.py`: come si passa dalle immagini delle camere a "dove sono il tavolo, gli oggetti
-e il contenitore". È visione classica, senza reti neurali né OpenCV: solo numpy e qualche funzione di scipy.
-I numeri vengono dalle scene del livello 1.
+e il contenitore". È visione artificiale classica, senza OpenCV: solo numpy e qualche funzione di scipy. I numeri
+vengono dalle scene del livello 1.
 
 ## Le due camere
 
@@ -25,24 +25,24 @@ il suo asse ottico incrocia quello della pinza a 0.45 m da link6. Ne seguono tre
 - se il braccio è inclinato la camera guarda altrove: per riguardare un oggetto da vicino si punta la camera, non la
   pinza (vedi `docs/presa.md`).
 
-**Quanto è precisa la profondità.** L'errore cresce con il quadrato della distanza (σ ≈ z² / (f · b) · 0.08, con
-b = 5 cm tra i due obiettivi):
+## La depth camera
+
+Una camera normale dà per ogni pixel un colore; una depth camera dà per ogni pixel una **distanza**. La RealSense
+D435 la misura come i nostri occhi: ha due obiettivi a 5 cm l'uno dall'altro, e tra le due immagini un oggetto vicino
+si sposta più di uno lontano. Ne seguono due cose che il codice deve gestire:
+
+- la misura è **rumorosa**, qualche millimetro, e peggiora con la distanza → uso percentili e mediane, non min/max;
+- sui **bordi** degli oggetti a volte manca → nel simulatore quei pixel valgono `0`, e li scarto.
+
+**Quanto è precisa.** L'errore cresce con il quadrato della distanza (σ ≈ z² / (f · b) · 0.08, con b = 5 cm tra i
+due obiettivi):
 
 | distanza   | 0.2 m   | 0.3 m   | 0.5 m  | 0.7 m  | 1.0 m  |
 |------------|---------|---------|--------|--------|--------|
 | rumore σ   | 0.15 mm | 0.33 mm | 0.9 mm | 1.8 mm | 3.7 mm |
 
-**Sotto 0.195 m la profondità non c'è**: la camera è troppo vicina. Per questo la camera del polso non può guardare
-l'oggetto mentre le dita lo stanno prendendo, ma solo da più in alto.
-
-## La depth camera
-
-Una camera normale dà per ogni pixel un colore; una depth camera dà per ogni pixel una **distanza**. La RealSense
-D435 la misura come i nostri occhi: due obiettivi a 5 cm di distanza, e un oggetto vicino si sposta tra le due
-immagini più di uno lontano. Ne seguono due cose che il codice deve gestire:
-
-- la misura è **rumorosa**, qualche millimetro, e peggiora con la distanza → uso percentili e mediane, non min/max
-- sui **bordi** degli oggetti a volte manca → nel simulatore quei pixel valgono `0`, e li scarto
+**Sotto 0.195 m la profondità manca**: la camera è troppo vicina. Per questo la camera del polso non può guardare
+l'oggetto mentre le dita lo prendono, ma solo da più in alto.
 
 Ogni camera ha due flussi da 848×480 pixel con lo stesso centro ottico ma un campo visivo diverso:
 
@@ -204,7 +204,8 @@ L'immagine si rigenera con `python tools/mostra_percezione.py 1 0` (file `out/6_
 | centro del vassoio            | 1–10 mm                                |
 | angolo del vassoio            | < 1°, un caso 7.6°                     |
 
-Per prendere gli oggetti basta: le dita si aprono a 70 mm e gli oggetti sono larghi al massimo ~55 mm.
+Per prendere gli oggetti basta: le dita si aprono a 70 mm e al livello 1 gli oggetti sono larghi al massimo ~56 mm.
+Gli errori più grandi si correggono comunque riguardando l'oggetto da vicino con la camera del polso (`docs/presa.md`).
 
 ## Limiti
 
@@ -213,8 +214,9 @@ Per prendere gli oggetti basta: le dita si aprono a 70 mm e gli oggetti sono lar
   che sporge dal piano del tavolo) o con un modello appreso.
 - **Oggetti a contatto** finiscono nello stesso gruppo. Si potrebbero separare anche per tinta.
 - **Le pose di ricognizione** sono calibrate su questo banco: se cambiassero le camere andrebbero ricalcolate.
-- **Il centro dalla cima** è meno preciso per gli oggetti di cui la camera vede male la cima, e da qui vengono gli
-  errori più grandi (10–13 mm). Prima della presa conviene ricontrollare l'oggetto da vicino con la camera del polso.
+- **Il centro dalla cima** è meno preciso per gli oggetti di cui la camera vede male la cima: da qui vengono gli
+  errori più grandi (10–13 mm). Per questo, prima della presa, l'oggetto si ricontrolla da vicino con la camera del
+  polso.
 
 ## Parole chiave per approfondire
 

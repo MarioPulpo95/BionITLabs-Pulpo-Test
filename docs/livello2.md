@@ -1,7 +1,7 @@
 # Livello 2: la scatola stretta e profonda
 
-Note su cosa è cambiato in `picker/presa.py`, in `percezione.py` e `robot.py` per il livello 2, e su come
-ci sono arrivato. Il ciclo è lo stesso del livello 1 (vedi `docs/presa.md`): cambia **dove** e **come** si posa.
+Note su cosa è cambiato in `picker/presa.py`, `percezione.py` e `robot.py` per il livello 2, e su come ci sono
+arrivato. Il ciclo è lo stesso del livello 1 (vedi `docs/presa.md`): cambia **dove** e **come** si posa.
 I numeri vengono dalle 10 scene del livello 2 (`python tools/valuta.py 2`).
 
 ## Cosa cambia rispetto al livello 1
@@ -12,15 +12,17 @@ I numeri vengono dalle 10 scene del livello 2 (`python tools/valuta.py 2`).
 | altezza delle pareti | 4 cm                        | 10.6–11.6 cm                    |
 | oggetti per scena    | 3–5                         | 3–5, alti fino a 17 cm          |
 
-Nel livello 1 il vassoio era largo e basso: si poteva posare un oggetto quasi ovunque e da qualsiasi altezza. 
-Nel livello 2 all'interno della scatola restano pochi millimetri tra gli oggetti e le pareti, e le pareti sono alte quanto metà di una bottiglia: ogni errore di qualche millimetro sul posto, sull'inclinazione della pinza o sulla presa fa finire un oggetto sul bordo o contro un altro oggetto vicino.
+Nel livello 1 il vassoio era largo e basso: si poteva posare un oggetto quasi ovunque e da qualsiasi altezza. Nella
+scatola del livello 2 restano pochi millimetri tra gli oggetti e le pareti, e le pareti sono alte quanto metà di una
+bottiglia: un errore di qualche millimetro sul posto, sull'inclinazione della pinza o sulla presa fa finire un oggetto
+sul bordo o contro un vicino.
 
-Il codice del livello 1, lanciato così com'era, faceva già un punteggio **34/36** oggetti. Ma `valuta.py` conta un oggetto se è dentro
-il quadrato della scatola e sotto il bordo, anche se è coricato o appoggiato sopra un altro. Per vedere davvero cosa
-succede ho usato anche uno script di diagnosi che, dopo ogni posa, legge dalla simulazione le **posizioni reali** degli
-oggetti (come fa `valuta.py`, solo per misurare: la soluzione non le usa) e conta quelli **non dritti sul fondo**:
-inclinati più di 20°, sollevati dal fondo o fuori. Molto utile è stato lo script `tools/controlla_pose.py`.
-Le palle sono escluse, perché rotolano e la loro inclinazione non conta.
+Il codice del livello 1, lanciato così com'era, metteva già **34/36** oggetti nella scatola. Ma `valuta.py` conta un
+oggetto se è dentro il quadrato della scatola e sotto il bordo, anche se è coricato o appoggiato sopra un altro. Per
+vedere davvero cosa succede ho usato degli script di diagnosi (quello rimasto nel repository è
+`tools/controlla_pose.py`): dopo ogni posa leggono dalla simulazione le **posizioni vere** degli oggetti (come
+`valuta.py`, solo per misurare: la soluzione non le usa) e contano quelli **non dritti sul fondo**, cioè inclinati
+più di 20°, sollevati dal fondo o fuori. Le palle sono escluse, perché rotolano e la loro inclinazione non conta.
 
 ## Il posto nel contenitore
 
@@ -47,25 +49,26 @@ del polso (vedi "Come ci sono arrivato", passo 3).
 ## La posa
 
 ```
-porta il FONDO dell'oggetto sopra il posto, alla quota di trasporto     vai_a, punto = fondo
-scendi in linea retta finché il fondo è 15 mm sopra il fondo della scatola   linea_retta, punto = fondo
-apri le dita di 8 mm per lato, non di più risali in verticale da dove sei
+porta il FONDO dell'oggetto sopra il posto, alla quota di trasporto            vai_a, punto = fondo
+scendi in linea retta finché il fondo è 15 mm sopra il fondo della scatola     linea_retta, punto = fondo
+apri le dita di 8 mm per lato, non di più
+risali in verticale da dove sei
 ```
 
 - **Il fondo, non il punto di presa**: vicino alla base, alla quota di trasporto, la IK non riesce a tenere la pinza
   verticale (fino a **20°** di inclinazione). L'oggetto è preso a `presa` metri dal suo fondo, quindi il fondo è
   `presa` più in là del punto di presa lungo l'asse della pinza: si chiede alla IK di portare **quel punto** sul posto
-  (la IK accetta un punto qualsiasi della pinza, vedi `docs/cinematica.md`). Se non è raggiungibile, si torna al punto
-  di presa.
-- **Dita aperte di poco**: aperte del tutto (70 mm) in una scatola con 14 cm di spazio toccherebbero le pareti. Al
-  rilascio sono orientate lungo la diagonale, dal centro verso il posto: è la direzione con più spazio.
-- **Risalita da dove si è**: con la pinza inclinata, il punto di presa non è sopra il posto; tornarci trascinerebbe di
-  lato l'oggetto appena lasciato.
+  (la IK accetta un punto qualsiasi della pinza, vedi `docs/cinematica.md`). Se quel punto non è raggiungibile, si
+  usa di nuovo il punto di presa.
+- **Dita aperte di poco**: aperte del tutto (70 mm), in una scatola di 15 cm toccherebbero le pareti. Al rilascio
+  sono orientate lungo la diagonale, dal centro verso il posto: è la direzione con più spazio.
+- **Risalita da dove si è**: con la pinza inclinata il punto di presa non è sopra il posto, e tornarci trascinerebbe
+  di lato l'oggetto appena lasciato.
 
 ## La quota di presa e il palmo
 
 Tra le dita, il corpo del polso (`link6`) finisce **52 mm sopra il punto di presa** (`DIST_PUNTO_PRESA − DIST_PALMO`
-= 112 − 60 mm, dal modello del robot). Un oggetto più alto di ~10 cm, preso a metà, ci sbatterebbe con la cima. Per
+= 112 − 60 mm, dal modello del robot). Un oggetto più alto di ~9.5 cm, preso a metà, ci sbatterebbe con la cima. Per
 questo la quota di presa è:
 
 ```
@@ -169,8 +172,8 @@ centro restano ~20 mm: la quinta bottiglia scende senza toccare niente.
 - **Margine dalle pareti di 3 mm**: copre gli errori misurati sulle 10 scene (lato e centro entro 3 mm). Una scatola
   vista peggio, per esempio parzialmente coperta, potrebbe far toccare la parete.
 - **Tempi diversi, esiti diversi**: durante lo sviluppo, piccole differenze di tempo (per esempio 1 s di attesa in più
-  nella diagnosi) cambiavano l'esito delle scene con molti oggetti. Con il passo 5 le scene danno 0 oggetti non dritti sia in
-  `valuta.py` sia nella diagnosi, ma restano 10 scene pubbliche.
+  nella diagnosi) cambiavano l'esito delle scene con molti oggetti. Con il passo 5 nessun oggetto resta non dritto,
+  sia in `valuta.py` sia nella diagnosi, ma le scene di esempio sono solo 10.
 
 ## Strumenti
 

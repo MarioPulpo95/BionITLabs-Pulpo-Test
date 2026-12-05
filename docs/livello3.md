@@ -40,33 +40,42 @@ Se c'è il nastro, `Compito.esegui` passa a `esegui_sul_nastro`; altrimenti il c
 ripeti fino a fine tempo:
     torna in posa iniziale        da qui la camera head vede il nastro senza il braccio davanti
     segui il prossimo oggetto     un'immagine ogni 0.2 s, 5 di fila dello stesso oggetto (~0.8 s)
-    velocità del nastro           pendenza della retta y(t) dei centri visti
+    velocità del nastro           pendenza della retta y(t) dei centri visti, mediana su tutti gli oggetti
     vai al punto di aggancio      dove sarà l'oggetto tra ~2 s, 6 cm sopra la sua cima, dita già girate
     aspetta che arrivi sotto
     scendi e chiudi seguendo il nastro     0.6 s di discesa + 0.6 s di chiusura
     sali e posa nel vassoio       come ai livelli 1 e 2
 ```
 
-**Seguire il nastro durante la presa.** La pinza impiega ~0.6 s a chiudersi: ferma, nel frattempo il nastro più
-veloce porterebbe via l'oggetto di 4.4 cm. `Braccio.segui(traiettoria, durata, angolo_dita, chiudi_dopo)` in
-`robot.py` fa una IK ogni 20 ms su un punto che si muove, come `linea_retta` ma con l'obiettivo che cambia nel tempo,
-e chiude la pinza mentre il braccio continua a seguire. Rispetto all'oggetto, la pinza scende dritta su un oggetto
-fermo. All'aggancio l'errore tra pinza e oggetto, misurato contro le posizioni vere, è **entro 4 mm**.
+**La velocità del nastro.** Per ogni oggetto seguito si calcola la pendenza della retta y(t) dei suoi centri; la
+velocità usata è la mediana di tutte le misure fatte fino a quel momento, così una misura rumorosa non sposta la stima.
 
-Il grafico mostra il primo grasp della scena 0, registrato con `tools/grafico_inseguimento.py`. In alto la y: il
-gripper va al punto di aggancio e si ferma; l'oggetto arriva, e da lì le due curve restano sovrapposte per tutta la
-discesa e la chiusura (scarto medio 2.7 mm, massimo 4.6 mm). In basso le quote: il gripper scende fino alla quota di
+**Seguire il nastro durante la presa.** La pinza impiega ~0.6 s a chiudersi: se restasse ferma, nel frattempo il
+nastro più veloce porterebbe via l'oggetto di 4.4 cm. `Braccio.segui(traiettoria, durata, angolo_dita, chiudi_dopo)`
+in `robot.py` fa una IK ogni 20 ms su un punto che si muove, come `linea_retta` ma con un obiettivo che cambia nel
+tempo, e chiude la pinza mentre il braccio continua a seguire. Vista dall'oggetto, la pinza scende dritta come su un
+oggetto fermo. Nel momento dell'aggancio l'errore tra pinza e oggetto, misurato contro le posizioni vere, è **entro
+4 mm**.
+
+Il grafico mostra la prima presa della scena 0, registrata con `tools/grafico_inseguimento.py`. In alto la y: la
+pinza va al punto di aggancio e si ferma; l'oggetto arriva, e da lì le due curve restano sovrapposte per tutta la
+discesa e la chiusura (scarto medio 2.7 mm, massimo 4.6 mm). In basso le quote: la pinza scende fino alla quota di
 presa, le dita si chiudono da 70 a 27 mm, cioè sull'oggetto, e nella salita la base dell'oggetto lascia il nastro
-(30 mm) e sale insieme al gripper.
+(30 mm) e sale insieme alla pinza.
 
-![Grasp del primo oggetto nella scena 0: y e quote del gripper e dell'oggetto, apertura delle dita](img/l3_inseguimento.png)
+![Prima presa nella scena 0: y e quote della pinza e dell'oggetto, apertura delle dita](img/l3_inseguimento.png)
 
 **Perché dall'alto.** L'alternativa più semplice era aspettare con le dita aperte di traverso sul nastro e lasciarci
 entrare l'oggetto. Ma le dita aperte sono larghe 70 mm e alcuni blocchi fino a 67 mm: girati, non passano. Scendendo
 dall'alto le dita si girano sul lato corto dell'oggetto, come ai livelli 1 e 2.
 
-**Quali oggetti.** Si segue solo un oggetto che si fa ancora in tempo a prendere: il punto di aggancio deve stare tra
-y = +0.25 e −0.32 m. L'oggetto si misura solo quando è sotto y = 0.30 m, cioè visto per intero.
+**Quali oggetti.** Si segue il prossimo oggetto in arrivo tra quelli che si fa ancora in tempo a prendere:
+
+- lo si misura solo sotto y = 0.30 m, dove la camera head lo vede per intero;
+- lo si segue solo sopra y = −0.12 m: il limite di aggancio, −0.32 m, più i 2 s che servono al braccio per arrivare,
+  calcolati con il nastro più veloce previsto (10 cm/s);
+- il punto di aggancio è dove l'oggetto sarà tra 2 s, ma non oltre y = +0.25 m: se l'oggetto è ancora lontano, il
+  braccio lo aspetta lì. Se il punto cade sotto −0.32 m, l'oggetto si lascia passare.
 
 ## Come ci sono arrivato
 
@@ -106,8 +115,8 @@ soluzione ricorda dove ha posato ogni oggetto: il vassoio è fermo. Ogni oggetto
 
 **Passo 4: l'oggetto passato durante la posa.** Manca un oggetto nella scena 3, il nastro più veloce (74 mm/s): il
 log mostra due tentativi su tre oggetti. Il secondo oggetto passava davanti al robot mentre il braccio posava il
-primo; quando il braccio tornava libero era già sotto y = 0, il limite oltre cui la soluzione rinunciava
-(`Y_AGGANCIO_MIN = −0.20`, più 2 s a 10 cm/s). Con l'aggancio fino a y = −0.32 m viene preso a y = −0.16: 46/46.
+primo; quando il braccio tornava libero era già sotto y = 0, il limite oltre cui la soluzione non seguiva più un
+oggetto (`Y_AGGANCIO_MIN = −0.20`, più 2 s a 10 cm/s). Con l'aggancio fino a y = −0.32 m viene preso a y = −0.16: 46/46.
 
 ## Risultati
 
@@ -117,7 +126,7 @@ primo; quando il braccio tornava libero era già sotto y = 0, il limite oltre cu
 | sulla VM della parte 1 (Linux, EGL)   | 46 / 46 (livello 1 40 / 40, livello 2 36 / 36) |
 | errore all'aggancio                   | entro 4 mm                                  |
 | tempo simulato per scena              | 150 s: la soluzione aspetta altri oggetti fino alla fine |
-| tempo reale per scena                 | ~90–105 s (Windows), ~100–125 s (VM)        |
+| tempo reale per scena                 | ~90–105 s (Windows), ~100–130 s (VM)        |
 
 ## Limiti noti
 

@@ -92,8 +92,8 @@ class Compito:
     def quota_di_trasporto(self, oggetto, scena):
         """Quota del punto di presa durante gli spostamenti con l'oggetto in mano: il fondo dell'oggetto deve
         passare sopra le pareti del contenitore e sopra l'oggetto più alto rimasto sul tavolo.
-        Esempio: bottiglia di 13 cm presa a metà (6.5 cm), sul tavolo una bottiglia di 15 cm
-        -> 6.5 + 15 + 3 = 24.5 cm."""
+        Esempio: bottiglia di 13 cm presa a 8.3 cm (sotto al palmo), sul tavolo una bottiglia di 15 cm
+        -> 8.3 + 15 + 3 = 26.3 cm."""
         piu_alto = max([o.altezza for o in scena.oggetti if o is not oggetto] + [scena.contenitore.altezza])
         return scena.z_tavolo + max(ALTEZZA_SICURA, altezza_di_presa(oggetto) + piu_alto + 0.03)
 

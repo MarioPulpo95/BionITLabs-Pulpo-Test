@@ -9,7 +9,7 @@ solo **cosa fare e in che ordine**. I numeri vengono dalle 10 scene del livello 
 ```
 ripeti:
     torna in posa iniziale       da qui la camera head vede tutto il tavolo
-    osserva la scena            ricognizione: camera head + 2 viste della camera del polso (~3 s)
+    osserva la scena             ricognizione: camera head + 2 viste della camera del polso (~3 s)
     oggetti fuori dal contenitore
     scegli il più vicino alla base
     riguardalo da vicino         camera del polso, da 28 cm
@@ -18,8 +18,8 @@ ripeti:
 fine quando non resta niente fuori dal contenitore
 ```
 
-Dopo ogni oggetto la scena si **riosserva da capo**. Costa ~3 s a giro, ma se un oggetto è stato urtato, spostato o è
-caduto fuori dal vassoio, al giro dopo si usa la sua posizione nuova: il ciclo è chiuso sulla percezione, non su un
+Dopo ogni oggetto la scena si **riosserva da capo**. Costa ~3 s a giro, ma se un oggetto è stato urtato o spostato, o
+è caduto fuori dal vassoio, al giro dopo si usa la sua posizione nuova: il ciclo si chiude sulla percezione, non su un
 piano fatto all'inizio.
 
 Prima di ogni osservazione il braccio torna nella **posa iniziale**: è la condizione in cui la percezione è stata
@@ -37,20 +37,27 @@ lontano.
 Le dita sono lunghe: dal centro dei polpastrelli (il "punto di presa", che è quello portato sull'oggetto) alle punte ci
 sono 135 − 112 = **23 mm**.
 
-| fase                     | quota del punto di presa                          | esempio: bottiglia di 13 cm |
-|--------------------------|---------------------------------------------------|-----------------------------|
-| presa                    | metà oggetto, ma almeno 23 + 4 = 27 mm e con la cima ad almeno 5 mm dal palmo (livello 2) | 6.5 cm                      |
-| sopra l'oggetto          | cima + 6 cm                                       | 19 cm                       |
-| trasporto                | vedi sotto                                        | 24.5 cm                     |
-| rilascio                 | il fondo dell'oggetto 15 mm sopra il fondo del contenitore (livello 2) | 9 cm                        |
+Quote sopra il tavolo; nell'esempio una bottiglia di 13 cm, con una bottiglia di 15 cm ancora sul tavolo.
 
-- **Presa a metà oggetto**: è la presa più stabile. Per una palla di 5 cm la metà sarebbe 2.5 cm, sotto il minimo:
-  si stringe a 2.7 cm e le punte restano 4 mm sopra il tavolo.
+| fase            | quota del punto di presa                                     | esempio  |
+|-----------------|--------------------------------------------------------------|----------|
+| presa           | metà oggetto, con due minimi (sotto)                         | 8.3 cm   |
+| sopra l'oggetto | cima + 6 cm                                                  | 19 cm    |
+| trasporto       | fondo dell'oggetto 3 cm sopra l'oggetto più alto (sotto)     | 26.3 cm  |
+| rilascio        | fondo dell'oggetto 15 mm sopra il fondo del contenitore      | 10.3 cm  |
+
+- **Presa a metà oggetto**: è la presa più stabile, con due minimi.
+  - Le punte restano 4 mm sopra il tavolo: il punto di presa sta almeno a 23 + 4 = **27 mm**. Per una palla di 5 cm la
+    metà sarebbe 2.5 cm: si stringe a 2.7 cm.
+  - La cima resta 5 mm sotto il palmo, che è 52 mm sopra il punto di presa (livello 2): il punto di presa sta almeno
+    47 mm sotto la cima. Per la bottiglia di 13 cm la metà sarebbe 6.5 cm, ma la cima toccherebbe il palmo: si stringe
+    a 13 − 4.7 = **8.3 cm**.
 - **Discesa in linea retta**: da 6 cm sopra la cima in giù il punto di presa scende in verticale (`linea_retta`, una
   IK ogni 20 ms), così le dita non urtano l'oggetto di lato. Gli spostamenti in alto invece sono nello spazio dei
   giunti (`vai_a`), più veloci ma senza traiettoria dritta.
 - **Rilascio a 15 mm dal fondo**: l'oggetto cade di poco e non si ribalta, e un piccolo errore di quota non lo schiaccia
-  contro il fondo.
+  contro il fondo. Il fondo del contenitore è a 5 mm (lo spessore), il fondo dell'oggetto va a 5 + 15 = 20 mm, il
+  punto di presa 8.3 cm più su: 2 + 8.3 = 10.3 cm.
 - **Posti nel contenitore**: al livello 1 erano 5 posti fissi, il centro e (±6.5, ±6.5) cm. Nella scatola del livello 2
   finivano sulle pareti: ora il posto si calcola da lato del contenitore e raggio degli oggetti, e la IK ci porta il
   fondo dell'oggetto invece del punto di presa (vedi `docs/livello2.md`).
@@ -64,7 +71,7 @@ sul tavolo, con 3 cm di margine:
 quota = tavolo + max(20 cm,  quota di presa + oggetto più alto + 3 cm)
 ```
 
-Esempio: bottiglia di 13 cm presa a 6.5 cm, sul tavolo una bottiglia di 15 cm → 6.5 + 15 + 3 = **24.5 cm**.
+Esempio: bottiglia di 13 cm presa a 8.3 cm, sul tavolo una bottiglia di 15 cm → 8.3 + 15 + 3 = **26.3 cm**.
 
 ## Il controllo della presa
 
@@ -97,10 +104,10 @@ dovrebbe stare a 28 cm sopra una cima di 17 cm), si usa la stima della ricognizi
 
 ## Come ci sono arrivato
 
-Lo step 4 è stato sviluppato in cinque versioni, una per commit. Ogni versione è stata misurata sulle 10 scene,
+Il livello 1 è stato sviluppato in cinque versioni, una per commit. Ogni versione è stata misurata sulle 10 scene,
 contando gli oggetti finiti nel contenitore e quante volte un oggetto si è **ribaltato** durante la scena (inclinato
-di più di 30°). Il secondo numero serve: un oggetto caduto spesso viene ripreso da terra e la scena finisce lo stesso
-completa, ma è stata fortuna.
+di più di 30°). Il secondo numero serve perché un oggetto caduto spesso viene ripreso da terra e la scena finisce
+completa lo stesso, ma per fortuna.
 
 | versione | cosa aggiunge                                     | nel contenitore | ribaltati |
 |----------|---------------------------------------------------|-----------------|-----------|
@@ -171,8 +178,9 @@ non è cambiata: è cambiato solo il modo di contare.
 - **Conteggio dei tentativi**: la "chiave" di un oggetto è il suo centro arrotondato al centimetro. Se il centro
   stimato cambia attraversando un arrotondamento, il contatore riparte; nel caso peggiore si riprova lo stesso oggetto
   fino a fine tempo, senza danni agli altri.
-- **La posa non controlla la IK**: se il posto nel contenitore non fosse raggiungibile, l'oggetto verrebbe lasciato
-  dov'è il braccio. Sulle 10 scene non succede; al giro dopo l'oggetto verrebbe comunque rivisto fuori e ripreso.
+- **La posa controlla la IK solo in parte**: se il fondo dell'oggetto non si può portare sul posto, si riprova con il
+  punto di presa; se non è raggiungibile nemmeno quello, l'oggetto viene lasciato dov'è il braccio. Sulle scene di
+  esempio non succede, e al giro dopo l'oggetto verrebbe comunque rivisto fuori e ripreso.
 - **I vicini non sono considerati**: la direzione delle dita dipende solo dalla forma dell'oggetto. Due oggetti molto
   vicini potrebbero far urtare un dito contro quello accanto; si potrebbe scegliere, per gli oggetti rotondi, la
   direzione più lontana dai vicini.
@@ -188,7 +196,6 @@ non è cambiata: è cambiato solo il modo di contare.
 | `python tools/valuta.py 1`                      | esegue tutte le scene e conta gli oggetti nel contenitore      |
 | `python tools/valuta.py 1 2 2`                  | solo la scena 2                                                |
 | `python tools/guarda_soluzione.py 1 2 2`        | scena 2 in una finestra MuJoCo, a velocità doppia              |
-
 | `python tools/controlla_pose.py 1 1`            | dopo ogni posa, dove sono davvero gli oggetti (scena 1)        |
 
 `tools/valuta.py` e `tools/controlla_pose.py` leggono le posizioni vere degli oggetti dalla simulazione, solo per

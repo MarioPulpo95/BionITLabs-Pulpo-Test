@@ -1,12 +1,12 @@
 # Cinematica del braccio
 
-Note sul modulo `picker/robot.py`: come si calcola posizione della pinza e come si trovano gli angoli per portarla in posizione target. 
-I numeri vengono dalla scena 0 del livello 1.
+Note sul modulo `picker/robot.py`: come si calcola la posizione della pinza e come si trovano gli angoli dei giunti
+che la portano su un punto dato. I numeri vengono dalla scena 0 del livello 1.
 
 ## Cinematica diretta
 
-Dati i 6 angoli dei giunti, MuJoCo calcola posizione e rotazione di ogni corpo (`mj_kinematics`). 
-Calcolo su una copia privata dei dati (`MjData`), così la simulazione vera non viene toccata.
+Dati i 6 angoli dei giunti, MuJoCo calcola posizione e rotazione di ogni corpo (`mj_kinematics`). Il calcolo avviene
+su una copia privata dei dati (`MjData`), così la simulazione vera non viene toccata.
 
 La rotazione di link6 è una matrice `R` 3×3: **ogni colonna è un asse della pinza nelle coordinate del mondo**.
 
@@ -21,21 +21,22 @@ R = [[-0.73  0.00  0.69]
      [-0.69  0.00 -0.73]]
 ```
 
-L'asse z è (0.69, 0, −0.73), cioè la pinza punta avanti e in giù, inclinata di circa 45°.
-L'asse y è (0, 1, 0), quindi le dita si chiudono lungo y.
+L'asse z è (0.69, 0, −0.73): la pinza punta in avanti e in giù, inclinata di circa 45°. L'asse y è (0, 1, 0): le dita
+si chiudono lungo y.
 
-Il punto di presa è il centro dei polpastrelli, sull'asse z a 0.112 m da link6:
+Il punto di presa è il centro dei polpastrelli, sull'asse z, a 0.112 m da link6:
 
 ```
 punto = posizione_link6 + R[:, 2] · 0.112
 ```
 
-I polpastrelli vanno da 0.075 a 0.135 m da link6; proiettando le geometrie di collisione delle dita sull'asse z.
+I polpastrelli vanno da 0.075 a 0.135 m da link6: lo si ricava proiettando sull'asse z le geometrie di collisione
+delle dita.
 
 ## Cinematica inversa come ottimizzazione
 
-Non esiste una formula diretta per passare dalla posizione target della pinza agli angoli dei giunti del braccio. 
-La IK cerca quindi gli angoli che rendono minimo un costo:
+Non c'è una formula diretta che dalla posizione voluta della pinza dia gli angoli dei giunti. La IK cerca quindi gli
+angoli che rendono minimo un costo:
 
 ```
 costo = (errore di posizione in mm)²
@@ -43,7 +44,7 @@ costo = (errore di posizione in mm)²
       + PESO_DITA  · (1 − (asse_y · direzione_dita)²)
 ```
 
-**Posizione.** In millimetri e al quadrato: È il termine che pesa di più.
+**Posizione.** In millimetri e al quadrato: è il termine che pesa di più.
 
 **Verticalità.** `R[2,2]` è la componente verticale dell'asse della pinza:
 
@@ -53,14 +54,15 @@ costo = (errore di posizione in mm)²
 | orizzontale    | (1, 0, 0)  | 0      | 1          |
 | verso l'alto   | (0, 0, 1)  | +1     | 2          |
 
-Per inclinazioni piccole vale circa θ²/2: con 10° fa 0.015, quindi 0.3 dopo il peso 20.
+Per inclinazioni piccole vale circa θ²/2: 10° danno 0.015, cioè 0.3 con il peso 20 (`PESO_VERTICALE`).
 
-**Dita della pinz.** Il prodotto scalare `asse_y · direzione_dita` è il coseno dell'angolo tra le due direzioni. Al quadrato,
-dita girate di 180° (coseno −1) contano come allineate: le due dita sono uguali, quindi la presa è la stessa.
+**Direzione delle dita.** Il prodotto scalare `asse_y · direzione_dita` è il coseno dell'angolo tra le due direzioni.
+Elevato al quadrato, fa contare come allineate anche le dita girate di 180° (coseno −1): le due dita sono uguali, e la
+presa è la stessa. Il peso è 5 (`PESO_DITA`): la direzione delle dita conta meno della verticalità.
 
-**Pesi.** 10° di inclinazione costano ~0.3, cioè meno di 1 mm di errore: l'ottimizzatore non sposta la pinza per
-raddrizzarla, la raddrizza solo con i movimenti che lasciano il punto fermo. Con peso 0 la pinza arriverebbe in posizione storta;
-con un peso molto alto (es. 2000) inizierebbe a sbagliare la posizione pur di stare dritta.
+**Pesi.** 10° di inclinazione costano ~0.3, meno di 1 mm di errore: l'ottimizzatore non sposta la pinza per
+raddrizzarla, la raddrizza solo con i movimenti che lasciano fermo il punto. Con peso 0 la pinza arriverebbe in
+posizione ma storta; con un peso molto alto (per esempio 2000) comincerebbe a sbagliare la posizione pur di stare dritta.
 
 **Solver.** `scipy.optimize.minimize` con L-BFGS-B: discesa del gradiente che stima la curvatura dagli ultimi passi e
 rispetta i limiti dei giunti passati come `bounds`.
@@ -88,13 +90,23 @@ costo         0 + 0.497 + 0
 asse z pinza  (0.22, 0, -0.975)    inclinata di 12.8°
 ```
 
-Il quinto angolo è 1.22 rad, il limite di joint5 (il polso). A 20 cm d'altezza il polso non si piega abbastanza per
-puntare dritto in giù: la posizione resta esatta e l'inclinazione scende al minimo possibile.
+Il quinto angolo è 1.22 rad, il limite di joint5 (il polso). A 20 cm di altezza il polso non si piega abbastanza per
+puntare dritto in giù: la posizione resta esatta e l'inclinazione è la minima possibile.
 
 ## Raggiungibilità
 
-Inclinazione minima (in decine di gradi) su una griglia del tavolo; `.` = non raggiungibile. 
-Le righe sono x, da 0 a 0.50 m; le colonne y, da −0.50 a +0.50 m.
+Dove arriva il braccio, e quanto deve inclinare la pinza per arrivarci. Su una griglia di punti sopra il tavolo
+ho lanciato la IK con la pinza richiesta verticale, a due quote: z = 0.05 m, la quota di una presa sul tavolo, e
+z = 0.20 m, circa la quota di trasporto.
+
+Come si leggono le mappe:
+
+- **righe**: la x, cioè la distanza davanti alla base, da 0 a 0.50 m ogni 10 cm;
+- **colonne**: la y, da −0.50 m (prima colonna) a +0.50 m (ultima) ogni 5 cm; la colonna centrale è y = 0, davanti
+  alla base;
+- **cifra**: l'inclinazione minima della pinza rispetto alla verticale, in decine di gradi: `0` = verticale (sotto
+  i 10°), `1` = circa 10°, `2` = circa 20°, e così via;
+- **`.`**: non raggiungibile, la IK non porta la pinza entro 1 mm dal punto.
 
 ```
 z = 0.05 m                       z = 0.20 m
@@ -106,11 +118,20 @@ x0.40 321100000000000001123       x0.40 433222111111111222334
 x0.50 543211100000001112345       x0.50 754433222222222333457
 ```
 
-Vicino al tavolo la pinza sta verticale quasi ovunque; a 20 cm si inclina di 10–20°. Il buco al centro è la base del
-robot.
+Cosa dicono:
+
+- **A 5 cm la pinza sta verticale quasi ovunque.** Si inclina solo agli angoli lontani (x = 0.50 m, y = ±0.50 m),
+  fino a 50°. Per questo la presa dall'alto, con la pinza verticale, si può usare quasi ovunque sul tavolo.
+- **A 20 cm la pinza non riesce più a stare dritta: 10–20° quasi ovunque.** È il limite di joint5 visto nel punto
+  alto qui sopra. Per questo durante il trasporto la pinza è un po' inclinata: non è un errore.
+- **I `.` al centro della prima riga sono la base del robot**: punti sopra la base o troppo vicini, che il braccio
+  non raggiunge ripiegandosi su sé stesso.
+
+Le mappe mostrano l'inclinazione minima senza filtri. Nell'uso, `ik_dall_alto` scarta le soluzioni sopra 40°
+(paragrafo seguente): le celle da `4` in su valgono come non raggiungibili per una presa.
 
 ## Due partenze
 
-L'ottimizzatore scende nel minimo più vicino alla partenza, e possono esserci più minimi (gomito in alto o in basso,
-base girata). `ik_dall_alto` prova quindi due partenze, gli angoli attuali e una posa con la base girata verso il
-punto, e tiene la soluzione meno inclinata, scartando quelle sopra 40°.
+L'ottimizzatore scende nel minimo più vicino alla partenza, e i minimi possono essere più di uno (gomito in alto o in
+basso, base girata). `ik_dall_alto` prova quindi due partenze, gli angoli attuali e una posa con la base girata verso
+il punto, e tiene la soluzione meno inclinata, scartando quelle sopra 40° (`INCLINAZIONE_MAX`).
