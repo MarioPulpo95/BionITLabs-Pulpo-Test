@@ -179,10 +179,12 @@ class Braccio:
             self.muovi_giunti(angoli, velocita)
         return riuscita
 
-    def linea_retta(self, arrivo, velocita=0.15):
-        """Il punto di presa va in linea retta fino ad `arrivo` a circa `velocita` m/s: serve per scendere sull'oggetto e risalire senza urtare niente.
-        La retta è divisa in tratti da 20 ms: per ogni tratto una IK, partendo dagli angoli del tratto precedente. Restituisce False se un punto della retta non è raggiungibile."""
-        inizio, R = self.cinematica.posa_pinza(self.comando_giunti)
+    def linea_retta(self, arrivo, velocita=0.15, punto=PUNTO_PRESA):
+        """`punto` della pinza (di solito il punto di presa) va in linea retta fino ad `arrivo` a circa `velocita` m/s: 
+        serve per scendere sull'oggetto e risalire senza urtare niente.
+        La retta è divisa in tratti da 20 ms: per ogni tratto una IK, partendo dagli angoli del tratto precedente. 
+        Restituisce False se un punto della retta non è raggiungibile."""
+        inizio, R = self.cinematica.posa_pinza(self.comando_giunti, punto)
         angolo_dita = np.arctan2(R[1, 1], R[0, 1])       # direzione attuale delle dita (colonna y di R)
         arrivo = np.asarray(arrivo, float)
         n_tratti = max(2, int(np.linalg.norm(arrivo - inizio) / velocita / 0.02))
@@ -190,7 +192,7 @@ class Braccio:
             tau = i / n_tratti
             s = tau * tau * (3 - 2 * tau)                 # parte e arriva con velocità nulla
             angoli, riuscita, _ = self.cinematica.ik(inizio + (arrivo - inizio) * s, angolo_dita,
-                                                     self.comando_giunti)
+                                                     self.comando_giunti, punto)
             if not riuscita:
                 log.warning("linea retta interrotta: %s non raggiungibile", np.round(arrivo, 3))
                 return False

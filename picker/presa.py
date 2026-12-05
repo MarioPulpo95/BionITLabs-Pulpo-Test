@@ -8,7 +8,7 @@ import logging
 import numpy as np
 
 from .percezione import nuvola_di_punti, osserva_scena, trova_oggetti
-from .robot import DIST_PUNTA_DITA, DIST_PUNTO_PRESA, MEZZA_APERTURA_MAX
+from .robot import DIST_PUNTA_DITA, DIST_PUNTO_PRESA, MEZZA_APERTURA_MAX, PUNTO_PRESA
 
 log = logging.getLogger(__name__)
 
@@ -134,23 +134,32 @@ class Compito:
         return presa and b.mezza_apertura > PRESA_MINIMA          # ancora in mano dopo la salita?
 
     def posa(self, oggetto, scena, z_trasporto):
-        """Porta l'oggetto in mano sopra il contenitore, lo abbassa fino a poco sopra il fondo e lo lascia."""
+        """Porta l'oggetto in mano sopra il contenitore, lo abbassa fino a poco sopra il fondo e lo lascia.
+        Sul posto porto il fondo dell'oggetto, non il punto di presa: vicino alla base la pinza può essere inclinata
+        anche di qualche grado, e il fondo di una bottiglia presa a metà si sposterebbe di qualche mm, 
+        abbastanza per finire sulla parete di una scatola stretta."""
         b = self.braccio
         k = scena.contenitore
         dentro = [o for o in scena.oggetti if dentro_al_contenitore(o.centro, k)]
         x, y = posto_nel_contenitore(k, oggetto.raggio, dentro)
         presa = altezza_di_presa(oggetto)                     # dal fondo dell'oggetto al punto di presa
-        z_rilascio = scena.z_tavolo + PARETE + 0.015 + presa  # fondo dell'oggetto 15 mm sopra il fondo
+        fondo = PUNTO_PRESA + np.array([0, 0, presa])         # il fondo dell'oggetto in mano, nel frame di link6
+        z_fondo = scena.z_tavolo + PARETE + 0.015             # fondo dell'oggetto 15 mm sopra il fondo
         # Dita lungo la diagonale, dal centro verso l'angolo: è la direzione con più spazio prima delle pareti
         dx, dy = np.array([x, y]) - k.centro
         angolo_dita = np.arctan2(dy, dx) if np.hypot(dx, dy) > 0.01 else k.angolo
 
-        b.vai_a([x, y, z_trasporto], angolo_dita)
+        if not b.vai_a([x, y, z_trasporto - presa], angolo_dita, punto=fondo):
+            fondo = PUNTO_PRESA                                # irraggiungibile: torno al punto di presa
+            b.vai_a([x, y, z_trasporto], angolo_dita)
+            z_fondo += presa
         b.attendi_arrivo()
-        b.linea_retta([x, y, z_rilascio])
+        b.linea_retta([x, y, z_fondo], punto=fondo)
         # Apro di poco: in una scatola stretta le dita aperte del tutto (70 mm) toccherebbero le pareti
         b.pinza(min(b.mezza_apertura + APERTURA_RILASCIO, MEZZA_APERTURA_MAX), secondi=0.4)
-        b.linea_retta([x, y, z_trasporto])
+        # Risalgo dritto da dove sono: tornando sopra il posto, con la pinza inclinata le dita trascinerebbero l'oggetto
+        x_ora, y_ora, _ = b.posa()[0]
+        b.linea_retta([x_ora, y_ora, z_trasporto])
         self.posati += 1
 
     def esegui(self):
